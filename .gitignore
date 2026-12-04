@@ -1,0 +1,31 @@
+# Build output
+.gradle/
+build/
+app/build/
+.kotlin/
+*.apk
+*.aab
+
+# Local machine config — never committed
+local.properties
+keystore.properties
+release-keystore.properties
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Logs and scratch
+*.log
+build-log.txt
+*-log*.txt
+hs_err_pid*.log
+scratch/
+verification/
+.firecrawl/

@@ -1,0 +1,189 @@
+package dev.seeker.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.seeker.ui.components.IconBubble
+import dev.seeker.ui.components.PiePreview
+import dev.seeker.ui.components.ScreenScaffold
+import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.theme.Dimens
+import dev.seeker.ui.theme.Radii
+import dev.seeker.ui.theme.Seeker
+
+@Composable
+fun HomeScreen(onOpenSlices: () -> Unit = {}) {
+    ScreenScaffold(
+        title = "Seeker",
+        subtitle = "Your controls, under your thumb",
+    ) {
+        StatusCard()
+        Spacer(Modifier.height(Dimens.xl))
+        PreviewCard()
+        Spacer(Modifier.height(Dimens.l))
+        FeatureGrid(onOpenSlices = onOpenSlices)
+    }
+}
+
+@Composable
+private fun StatusCard() {
+    val colors = Seeker.colors
+    SeekerCard(color = colors.surfaceAccent) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Seeker is off",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "Accessibility access is off",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.text.copy(alpha = 0.72f),
+                )
+            }
+            Spacer(Modifier.width(Dimens.m))
+            Switch(
+                checked = false,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    uncheckedThumbColor = colors.text,
+                    uncheckedTrackColor = colors.surfaceHigh,
+                    uncheckedBorderColor = colors.outline,
+                    checkedThumbColor = colors.surfaceAccent,
+                    checkedTrackColor = colors.accent,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewCard() {
+    val colors = Seeker.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(320.dp)
+            .clip(RoundedCornerShape(Radii.hero))
+            .background(androidx.compose.ui.graphics.Color(0xFF08070C))
+            .border(1.dp, colors.outline, RoundedCornerShape(Radii.hero)),
+    ) {
+        PiePreview(
+            sliceCount = 5,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 76.dp),
+        )
+
+        Button(
+            onClick = {},
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(Dimens.l)
+                .height(54.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.accentSoft,
+                contentColor = androidx.compose.ui.graphics.Color(0xFF241F2F),
+            ),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Practice", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun FeatureGrid(onOpenSlices: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+            FeatureTile(
+                title = "Slices",
+                subtitle = "Add up to 7",
+                icon = Icons.Filled.PieChart,
+                modifier = Modifier.weight(1f),
+            )
+            FeatureTile(
+                title = "Rings",
+                subtitle = "Nest a group",
+                icon = Icons.Filled.RadioButtonChecked,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+            FeatureTile(
+                title = "Sliders",
+                subtitle = "Brightness and Media volume",
+                icon = Icons.Filled.Tune,
+                modifier = Modifier.weight(1f),
+            )
+            FeatureTile(
+                title = "Handle",
+                subtitle = "Right edge",
+                icon = Icons.Filled.Gesture,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeatureTile(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Seeker.colors
+    SeekerCard(modifier = modifier, padding = Dimens.l) {
+        IconBubble(icon = icon)
+        Spacer(Modifier.height(Dimens.m))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.text,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted,
+        )
+    }
+}
