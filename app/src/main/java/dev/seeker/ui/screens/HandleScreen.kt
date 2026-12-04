@@ -2,47 +2,66 @@ package dev.seeker.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.seeker.core.data.HandleConfigStore
+import dev.seeker.core.model.HandleColor
+import dev.seeker.core.model.HandleConfig
+import dev.seeker.core.model.HandleShape
+import dev.seeker.core.model.HandleSide
+import dev.seeker.overlay.HandlePainter
+import dev.seeker.ui.components.IconBubble
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.components.SeekerSlider
 import dev.seeker.ui.components.SectionLabel
-import dev.seeker.ui.components.SettingRow
-import dev.seeker.ui.screens.FakeSlider
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
+import kotlinx.coroutines.launch
 
 @Composable
 fun HandleScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember(context) { HandleConfigStore(context) }
+    val config by store.config.collectAsStateWithLifecycle(initialValue = HandleConfig())
     val colors = Seeker.colors
+
+    fun update(next: HandleConfig) {
+        scope.launch { store.save(next) }
+    }
 
     ScreenScaffold(
         title = "Handle",
@@ -51,237 +70,264 @@ fun HandleScreen() {
         SectionLabel("Where to swipe from")
 
         SeekerCard(padding = 0.dp) {
-            SettingRow(
-                icon = Icons.Filled.Gesture,
+            SideRow(
                 title = "Left edge",
                 subtitle = "Swipe in from the left side",
-                trailing = { StaticSwitch(checked = false) },
+                selected = config.side == HandleSide.LEFT,
+                onClick = { update(config.copy(side = HandleSide.LEFT)) },
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Gesture,
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(start = 66.dp))
+            SideRow(
                 title = "Right edge",
                 subtitle = "Swipes in from the right side",
-                trailing = { StaticSwitch(checked = true) },
+                selected = config.side == HandleSide.RIGHT,
+                onClick = { update(config.copy(side = HandleSide.RIGHT)) },
             )
         }
-
-        Spacer(Modifier.height(Dimens.xl))
 
         SectionLabel("Size and position")
 
         SeekerCard {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Right handle",
+                    text = if (config.side == HandleSide.LEFT) "Left handle" else "Right handle",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.text,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "220 dp long · 4 dp thick",
+                    text = "${config.lengthDp} dp long · ${config.thicknessDp} dp thick",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textMuted,
                 )
             }
 
-            Spacer(Modifier.height(Dimens.m))
-            SliderBlock(label = "Length", value = "220 dp", fraction = 0.55f)
-            Spacer(Modifier.height(Dimens.m))
-            SliderBlock(label = "Thickness", value = "4 dp", fraction = 0.12f)
-            Spacer(Modifier.height(Dimens.m))
-            SliderBlock(label = "Height on screen", value = "59%", fraction = 0.59f)
-        }
+            Spacer(Modifier.height(Dimens.l))
 
-        Spacer(Modifier.height(Dimens.xl))
+            SeekerSlider(
+                title = "Length",
+                valueText = "${config.lengthDp} dp",
+                value = config.lengthDp.toFloat(),
+                range = HandleConfig.LENGTH_RANGE.start.toFloat()..HandleConfig.LENGTH_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(config.copy(lengthDp = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Thickness",
+                valueText = "${config.thicknessDp} dp",
+                value = config.thicknessDp.toFloat(),
+                range = HandleConfig.THICKNESS_RANGE.start.toFloat()..HandleConfig.THICKNESS_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(config.copy(thicknessDp = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Height on screen",
+                valueText = "${config.heightPercent}%",
+                value = config.heightPercent.toFloat(),
+                range = HandleConfig.HEIGHT_RANGE.start.toFloat()..HandleConfig.HEIGHT_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(config.copy(heightPercent = it.toInt())) },
+            )
+        }
 
         SectionLabel("Look")
 
         SeekerCard {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Shape",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Shape", style = MaterialTheme.typography.titleMedium, color = colors.text)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "Pill",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = config.shape.label(),
+                    style = MaterialTheme.typography.bodyLarge,
                     color = colors.textMuted,
                 )
             }
 
             Spacer(Modifier.height(Dimens.m))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
-                ShapeChip("Pill", true, 34.dp, 8.dp, Modifier.weight(1f))
-                ShapeChip("Three", false, 26.dp, 8.dp, Modifier.weight(1f))
-                ShapeChip("Glow", false, 30.dp, 12.dp, Modifier.weight(1f))
-                ShapeChip("Beads", false, 20.dp, 10.dp, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(Dimens.s))
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
-                ShapeChip("Drop", false, 14.dp, 14.dp, Modifier.weight(1f))
-                ShapeChip("Moon", false, 22.dp, 12.dp, Modifier.weight(1f))
-                ShapeChip("Tab", false, 30.dp, 6.dp, Modifier.weight(1f))
-                ShapeChip("Aurora", false, 28.dp, 16.dp, Modifier.weight(1f))
+            ShapeGrid(selected = config.shape, side = config.side) { shape ->
+                update(config.copy(shape = shape))
             }
 
             Spacer(Modifier.height(Dimens.l))
 
-            Text(
-                text = "Color",
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.text,
-            )
+            Text("Color", style = MaterialTheme.typography.titleMedium, color = colors.text)
             Spacer(Modifier.height(Dimens.s))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ColorChip(text = "Theme")
-                ColorChip(text = "Accent", selected = true)
-                ColorChip(text = "Contrast")
-                ColorChip(text = "Your color", withLock = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                HandleColor.entries.forEach { option ->
+                    ColorChip(
+                        option = option,
+                        selected = config.color == option,
+                        onClick = { update(config.copy(color = option)) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(Dimens.l))
 
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Visibility",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "7%",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                )
-            }
-            FakeSlider(0.07f)
-        }
-
-        Spacer(Modifier.height(Dimens.xl))
-
-        SectionLabel("Keyboard")
-
-        SeekerCard(padding = 0.dp) {
-            SettingRow(
-                icon = Icons.Filled.Keyboard,
-                title = "Stay above the keyboard",
-                subtitle = "Moves up while you type",
-                trailing = { StaticSwitch(checked = true) },
+            SeekerSlider(
+                title = "Visibility",
+                valueText = "${config.visibilityPercent}%",
+                value = config.visibilityPercent.toFloat(),
+                range = HandleConfig.VISIBILITY_RANGE.start.toFloat()..HandleConfig.VISIBILITY_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(config.copy(visibilityPercent = it.toInt())) },
             )
         }
+
+        Spacer(Modifier.height(Dimens.l))
+
+        Text(
+            text = "The pill is the touch target; the visible part can be as faint as you like.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted.copy(alpha = 0.75f),
+            modifier = Modifier.padding(horizontal = Dimens.xs),
+        )
     }
 }
 
 @Composable
-private fun SliderBlock(label: String, value: String, fraction: Float) {
-    val colors = Seeker.colors
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.text,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.textMuted,
-        )
-    }
-    FakeSlider(fraction)
-}
-
-@Composable
-private fun ShapeChip(
-    name: String,
+private fun SideRow(
+    title: String,
+    subtitle: String,
     selected: Boolean,
-    markWidth: Dp,
-    markHeight: Dp,
-    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val colors = Seeker.colors
-    val shape = RoundedCornerShape(Radii.chip)
-    Column(
-        modifier = modifier
-            .aspectRatio(0.78f)
-            .clip(shape)
-            .background(colors.surfaceHigh, shape)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) colors.accent else colors.outline,
-                shape = shape,
-            )
-            .padding(Dimens.s),
-        verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Dimens.l, vertical = Dimens.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
     ) {
-        Box(
-            modifier = Modifier
-                .width(markWidth)
-                .height(markHeight)
-                .clip(RoundedCornerShape(50))
-                .background(if (selected) colors.accent else colors.textMuted.copy(alpha = 0.6f)),
+        IconBubble(icon = Icons.Filled.Gesture, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+        }
+        Switch(
+            checked = selected,
+            onCheckedChange = { onClick() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.surfaceAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.outline,
+            ),
         )
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) colors.text else colors.textMuted,
-        )
+    }
+}
+
+@Composable
+private fun ShapeGrid(
+    selected: HandleShape,
+    side: HandleSide,
+    onSelect: (HandleShape) -> Unit,
+) {
+    val colors = Seeker.colors
+    val density = LocalDensity.current.density
+
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.s)) {
+        HandleShape.entries.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                row.forEach { shape ->
+                    val isSelected = shape == selected
+                    val shapeShape = RoundedCornerShape(Radii.chip)
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(86.dp)
+                            .clip(shapeShape)
+                            .background(colors.surfaceHigh)
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) colors.accent else colors.outline,
+                                shape = shapeShape,
+                            )
+                            .clickable { onSelect(shape) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.foundation.Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) {
+                            val preview = HandleConfig(
+                                side = side,
+                                lengthDp = 46,
+                                thicknessDp = 5,
+                                shape = shape,
+                                color = HandleColor.ACCENT,
+                                visibilityPercent = 100,
+                            )
+                            HandlePainter.draw(
+                                canvas = drawContext.canvas.nativeCanvas,
+                                viewWidth = size.width.toInt(),
+                                viewHeight = size.height.toInt(),
+                                config = preview,
+                                density = density,
+                            )
+                        }
+                        Text(
+                            text = shape.label(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) colors.text else colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun ColorChip(
-    text: String,
-    selected: Boolean = false,
-    withLock: Boolean = false,
+    option: HandleColor,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
     val colors = Seeker.colors
-    val foreground = if (selected) colors.onAccentSoft else colors.textMuted
+    val shape = CircleShape
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) colors.accent else colors.surfaceHigh)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .clip(shape)
+            .background(if (selected) colors.accentDeep else colors.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (withLock) {
-            Icon(
-                imageVector = Icons.Filled.Lock,
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(12.dp),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(CircleShape)
+                .background(Color(HandlePainter.colorOf(option))),
+        )
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = foreground,
-            maxLines = 1,
+            text = option.label(),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.text else colors.textMuted,
         )
     }
 }
 
-@Composable
-private fun StaticSwitch(checked: Boolean) {
-    val colors = Seeker.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.surfaceAccent,
-            checkedTrackColor = colors.accent,
-            uncheckedThumbColor = colors.text,
-            uncheckedTrackColor = colors.surfaceHigh,
-            uncheckedBorderColor = colors.outline,
-        ),
-    )
+private fun HandleShape.label(): String = when (this) {
+    HandleShape.PILL -> "Pill"
+    HandleShape.THREE -> "Three"
+    HandleShape.BEADS -> "Beads"
+    HandleShape.GLOW -> "Glow"
+    HandleShape.DROP -> "Drop"
+    HandleShape.MOON -> "Moon"
+    HandleShape.TAB -> "Tab"
+    HandleShape.AURORA -> "Aurora"
+}
+
+private fun HandleColor.label(): String = when (this) {
+    HandleColor.ACCENT -> "Accent"
+    HandleColor.CONTRAST -> "Contrast"
+    HandleColor.MUTED -> "Muted"
 }

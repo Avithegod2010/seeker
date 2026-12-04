@@ -16,7 +16,7 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | 4 | Action framework and core actions | done |
 | 5 | Slice picker | done |
 | 6 | Slices screen | done |
-| 7 | Handle screen | planned |
+| 7 | Handle screen | done |
 | 8 | Look: themes | planned |
 | 9 | Home and first run | planned |
 | 10 | Settings, reliability, backup | planned |

@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import dev.seeker.core.action.Action
+import dev.seeker.core.model.HandleSide
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,6 +71,14 @@ class FanView(
     }
 
     private val iconPaint: Paint by lazy { AppIcons.paint(context, dp(30f), IdleIcon) }
+    private val mirror = Matrix()
+
+    var side: HandleSide = HandleSide.RIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     private var clock = ""
     private var date = ""
@@ -134,8 +144,13 @@ class FanView(
     override fun onDraw(canvas: Canvas) {
         if (openProgress <= 0.01f) return
 
-        val cx = width - hubInset
+        val left = side == HandleSide.LEFT
+        val hubX = if (left) 0f else width - hubInset
+        val buildCx = if (left) width.toFloat() else hubX
+        val sign = if (left) -1f else 1f
         val cy = height / 2f
+
+        if (left) mirror.setScale(-1f, 1f, width / 2f, 0f)
 
         val spread = 0.86f + 0.14f * openProgress
         val total = fanTotal * spread
@@ -156,7 +171,7 @@ class FanView(
 
             PieGeometry.slice(
                 path = path,
-                cx = cx,
+                cx = buildCx,
                 cy = cy,
                 outer = outer,
                 inner = inner,
@@ -164,19 +179,21 @@ class FanView(
                 endDeg = start + (index + 1) * sweep - gap,
                 corner = cornerRadius,
             )
+            if (left) path.transform(mirror)
 
             fill.color = blend(IdleSlice, SelectedSlice, growth)
             fill.alpha = alpha
             canvas.drawPath(path, fill)
         }
 
-        drawIcons(canvas, cx, cy, innerBase, outerBase, start, sweep, alpha)
-        drawHub(canvas, cx, cy, innerBase, alpha)
+        drawIcons(canvas, hubX, sign, cy, innerBase, outerBase, start, sweep, alpha)
+        drawHub(canvas, hubX, sign, cy, innerBase, alpha)
     }
 
     private fun drawIcons(
         canvas: Canvas,
-        cx: Float,
+        hubX: Float,
+        sign: Float,
         cy: Float,
         innerBase: Float,
         outerBase: Float,
@@ -193,7 +210,7 @@ class FanView(
             val glyph = AppIcons.glyph(slices[index].icon) ?: continue
             val growth = growthOf(index)
             val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
-            val x = cx + midRadius * cos(angle).toFloat()
+            val x = hubX + sign * midRadius * cos(angle).toFloat()
             val y = cy + midRadius * sin(angle).toFloat()
 
             iconPaint.textSize = baseSize * (1f + 0.10f * growth)
@@ -203,19 +220,19 @@ class FanView(
         }
     }
 
-    private fun drawHub(canvas: Canvas, cx: Float, cy: Float, innerBase: Float, alpha: Int) {
+    private fun drawHub(canvas: Canvas, hubX: Float, sign: Float, cy: Float, innerBase: Float, alpha: Int) {
         fill.color = Hub
         fill.alpha = alpha
-        canvas.drawCircle(cx, cy, innerBase * 0.97f, fill)
+        canvas.drawCircle(hubX, cy, innerBase * 0.97f, fill)
 
         ring.color = HubRing
         ring.alpha = (alpha * 0.6f).roundToInt()
         ring.strokeWidth = dp(1.2f)
-        canvas.drawCircle(cx, cy, innerBase * 0.97f, ring)
+        canvas.drawCircle(hubX, cy, innerBase * 0.97f, ring)
 
-        // The hub centre sits on the screen edge, so the readout is placed in the
-        // visible half rather than centred on a half-clipped circle.
-        val textX = cx - innerBase * 0.46f
+        // The hub sits on the screen edge, so the readout goes in the visible half
+        // rather than on a half-clipped circle.
+        val textX = hubX - sign * innerBase * 0.46f
         val textAlpha = (alpha * ((openProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)).roundToInt()
 
         timePaint.alpha = textAlpha
@@ -235,10 +252,10 @@ class FanView(
      * Hit testing and content
      * --------------------------------------------------------------------------------------- */
 
-    fun hitTest(screenX: Float, screenY: Float, centreX: Float, centreY: Float): Int =
+    fun hitTest(dx: Float, dy: Float): Int =
         PieGeometry.angularIndex(
-            dx = screenX - centreX,
-            dy = screenY - centreY,
+            dx = dx,
+            dy = dy,
             inner = radius * holeRatio,
             outer = radius,
             startDeg = fanStart,
@@ -247,10 +264,8 @@ class FanView(
         )
 
     /** Index to act on at release: inside the ring wins, otherwise the flick direction. */
-    fun selectIndex(screenX: Float, screenY: Float, centreX: Float, centreY: Float): Int {
-        val dx = screenX - centreX
-        val dy = screenY - centreY
-        val strict = hitTest(screenX, screenY, centreX, centreY)
+    fun selectIndex(dx: Float, dy: Float): Int {
+        val strict = hitTest(dx, dy)
         if (strict >= 0) return strict
         return PieGeometry.angularIndexByAngle(dx, dy, fanStart, fanTotal, sliceCount)
     }

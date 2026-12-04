@@ -14,14 +14,17 @@ import android.widget.Toast
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionDispatcher
 import dev.seeker.core.action.DefaultPie
+import dev.seeker.core.model.HandleConfig
+import dev.seeker.core.model.HandleSide
 
 /**
  * Two windows, on purpose.
  *
- * The handle is the only touchable surface and never changes size, so the gesture
- * that starts on it is never interrupted by a relayout. The fan lives in a second,
- * non-touchable window that is shown while the finger is down, which means it can
- * cover half the screen without ever swallowing a tap meant for the app underneath.
+ * The handle is the only touchable surface and never changes size while a finger
+ * is down, so the gesture that starts on it is never interrupted. The fan lives in
+ * a second, non-touchable window that is always present and simply stops drawing
+ * when closed, which means it can cover half the screen without swallowing a tap
+ * meant for the app underneath.
  */
 class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Listener {
 
@@ -36,31 +39,21 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private val density: Float = service.resources.displayMetrics.density
     private fun dp(value: Float): Int = (value * density).toInt()
 
-    private val stripWidth = dp(14f)
-    private val handleLength = dp(220f)
+    private var handleConfig = HandleConfig()
 
     private var strip: HandleStrip? = null
     private var fan: FanView? = null
+    private var stripParams: WindowManager.LayoutParams? = null
+    private var fanParams: WindowManager.LayoutParams? = null
     private var attached = false
     private var listening = false
 
-    /** Geometry the current windows were built for; display events also fire for
-     *  unrelated changes (screen on/off, refresh rate), so rebuild only on a real change. */
+    /** Geometry the windows were built for; display events also fire for unrelated
+     *  changes (screen on/off, refresh rate), so rebuild only on a real change. */
     private var builtWidth = 0
     private var builtHeight = 0
 
-    private var hovered = -1
-    private var engaged = false
-
     private val slices = mutableListOf<Action>().apply { addAll(DefaultPie.slices) }
-
-    fun setSlices(value: List<Action>) {
-        slices.clear()
-        slices.addAll(value.take(7))
-        fan?.slices = slices.toList()
-    }
-
-    private val dispatcher by lazy { ActionDispatcher(service) }
 
     /** Hold on one slice for this long and it fires without lifting. */
     private val holdDelayMs = 500L
@@ -71,6 +64,63 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             run(index)
         }
     }
+
+    private var hovered = -1
+    private var engaged = false
+
+    private val dispatcher by lazy { ActionDispatcher(service) }
+
+    /* -----------------------------------------------------------------------------------------
+     * Configuration
+     * --------------------------------------------------------------------------------------- */
+
+    fun setSlices(value: List<Action>) {
+        slices.clear()
+        slices.addAll(value.take(7))
+        fan?.slices = slices.toList()
+    }
+
+    fun setHandle(value: HandleConfig) {
+        val previous = handleConfig
+        handleConfig = value
+
+        strip?.config = value
+        fan?.side = value.side
+
+        if (attached && (
+                previous.side != value.side ||
+                    previous.touchWidthDp != value.touchWidthDp ||
+                    previous.lengthDp != value.lengthDp ||
+                    previous.heightPercent != value.heightPercent
+                )
+        ) {
+            applyGeometry()
+        }
+    }
+
+    private fun applyGeometry() {
+        val stripView = strip ?: return
+        val stripLayout = stripParams ?: return
+        val fanView = fan
+        val fanLayout = fanParams
+
+        stripLayout.width = dp(handleConfig.touchWidthDp.toFloat())
+        stripLayout.height = dp(handleConfig.lengthDp.toFloat())
+        stripLayout.gravity = gravity()
+        stripLayout.y = centreOffset()
+
+        runCatching { windowManager.updateViewLayout(stripView, stripLayout) }
+
+        if (fanView != null && fanLayout != null) {
+            fanLayout.gravity = gravity()
+            fanLayout.y = centreOffset()
+            runCatching { windowManager.updateViewLayout(fanView, fanLayout) }
+        }
+    }
+
+    private fun gravity(): Int =
+        (if (handleConfig.side == HandleSide.LEFT) Gravity.START else Gravity.END) or
+            Gravity.CENTER_VERTICAL
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -101,27 +151,31 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     fun attach() {
         if (attached) return
 
-        val stripView = HandleStrip(service, this)
-        val stripLayout = baseParams(stripWidth, handleLength).apply {
-            width = stripWidth
-            height = handleLength
-            title = "Seeker handle"
-        }
+        val stripView = HandleStrip(service, this).apply { config = handleConfig }
+        val stripLayout = baseParams(
+            dp(handleConfig.touchWidthDp.toFloat()),
+            dp(handleConfig.lengthDp.toFloat()),
+        ).apply { title = "Seeker handle" }
+
         if (!runCatching { windowManager.addView(stripView, stripLayout) }.isSuccess) return
 
         val fanView = FanView(service, fanRadius().toFloat()).apply {
             slices = this@EdgeOverlay.slices.toList()
+            side = handleConfig.side
         }
-        val fanLayout = baseParams(fanRadius() + dp(28f), fanRadius() * 2 + dp(44f)).apply {
+        val fanLayout = baseParams(
+            fanRadius() + dp(28f),
+            fanRadius() * 2 + dp(44f),
+        ).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            width = fanRadius() + dp(28f)
-            height = fanRadius() * 2 + dp(44f)
             title = "Seeker fan"
         }
         runCatching { windowManager.addView(fanView, fanLayout) }
 
         strip = stripView
         fan = fanView
+        stripParams = stripLayout
+        fanParams = fanLayout
         attached = true
 
         val metrics = displayMetrics()
@@ -150,6 +204,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
         strip = null
         fan = null
+        stripParams = null
+        fanParams = null
         attached = false
         engaged = false
         hovered = -1
@@ -166,7 +222,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = gravity()
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             y = centreOffset()
@@ -189,12 +245,16 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     }
 
     private fun screenHeight(): Int = displayMetrics().heightPixels
+    private fun screenWidth(): Int = displayMetrics().widthPixels
 
-    /** Renders the handle centre at 59% of the screen height. */
-    private fun centreOffset(): Int = ((0.59f - 0.5f) * screenHeight()).toInt()
+    /** Handle centre at the configured share of the screen height. */
+    private fun centreOffset(): Int =
+        ((handleConfig.heightPercent - 50) / 100f * screenHeight()).toInt()
 
-    private fun centreX(): Float = displayMetrics().widthPixels.toFloat()
     private fun centreY(): Float = screenHeight() / 2f + centreOffset()
+
+    private fun deltaX(screenX: Float): Float =
+        if (handleConfig.side == HandleSide.LEFT) -screenX else screenX - screenWidth()
 
     /** Pie radius, clamped so the fan still fits a landscape screen. */
     private fun fanRadius(): Int = minOf(dp(169f), (screenHeight() - dp(64f)) / 2)
@@ -220,15 +280,17 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         engaged = false
         handler.removeCallbacks(holdTask)
 
-        val index = if (cancelled) -1 else fan?.selectIndex(screenX, screenY, centreX(), centreY()) ?: -1
+        val index = if (cancelled) {
+            -1
+        } else {
+            fan?.selectIndex(deltaX(screenX), screenY - centreY()) ?: -1
+        }
         hovered = -1
 
         setFanVisible(false)
         strip?.setEngaged(false)
 
-        if (index >= 0) {
-            run(index)
-        }
+        if (index >= 0) run(index)
     }
 
     private fun closeGesture() {
@@ -260,7 +322,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     private fun updateHover(screenX: Float, screenY: Float) {
         val view = fan ?: return
-        val index = view.hitTest(screenX, screenY, centreX(), centreY())
+        val index = view.hitTest(deltaX(screenX), screenY - centreY())
         if (index != hovered && index >= 0) strip?.tick()
         hovered = index
         view.setHover(index)
