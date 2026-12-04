@@ -2,24 +2,25 @@ package dev.seeker.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,15 +38,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.seeker.core.AccessibilitySupport
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.seeker.core.Setup
+import dev.seeker.core.action.ActionRegistry
+import dev.seeker.core.data.HandleConfigStore
+import dev.seeker.core.data.LookConfigStore
+import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.model.HandleConfig
+import dev.seeker.core.model.HandleSide
+import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieTheme
 import dev.seeker.ui.components.IconBubble
-import dev.seeker.ui.components.PiePreview
+import dev.seeker.ui.components.PieStage
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
 import dev.seeker.ui.theme.Dimens
@@ -53,37 +65,188 @@ import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
 
 @Composable
-fun HomeScreen(onOpenSlices: () -> Unit = {}) {
+fun HomeScreen(
+    onNavigate: (Int) -> Unit,
+    onPractice: () -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var enabled by remember { mutableStateOf(AccessibilitySupport.isEnabled(context)) }
+    val colors = Seeker.colors
+
+    var accessibility by remember { mutableStateOf(Setup.accessibilityEnabled(context)) }
+    var writeSettings by remember { mutableStateOf(Setup.canWriteSettings(context)) }
+    var battery by remember { mutableStateOf(Setup.batteryUnrestricted(context)) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                enabled = AccessibilitySupport.isEnabled(context)
+                accessibility = Setup.accessibilityEnabled(context)
+                writeSettings = Setup.canWriteSettings(context)
+                battery = Setup.batteryUnrestricted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val pieStore = remember(context) { PieConfigStore(context) }
+    val handleStore = remember(context) { HandleConfigStore(context) }
+    val lookStore = remember(context) { LookConfigStore(context) }
+
+    val ids by pieStore.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
+    val handle by handleStore.config.collectAsStateWithLifecycle(initialValue = HandleConfig())
+    val look by lookStore.config.collectAsStateWithLifecycle(initialValue = LookConfig())
+
+    val actions = remember(ids) { ids.mapNotNull { ActionRegistry.find(it) } }
+
     ScreenScaffold(
         title = "Seeker",
         subtitle = "Your controls, under your thumb",
     ) {
         StatusCard(
-            enabled = enabled,
-            onClick = {
-                if (!enabled) AccessibilitySupport.openSettings(context)
-            },
+            enabled = accessibility,
+            onClick = { if (!accessibility) Setup.openAccessibility(context) },
         )
+
+        val missing = buildList {
+            if (!accessibility) add(
+                SetupItem(
+                    title = "Accessibility",
+                    subtitle = "Draws the handle and runs your slices",
+                    icon = Icons.Filled.Accessibility,
+                    required = true,
+                    onClick = { Setup.openAccessibility(context) },
+                ),
+            )
+            if (!writeSettings) add(
+                SetupItem(
+                    title = "Modify system settings",
+                    subtitle = "Unlocks the brightness slices",
+                    icon = Icons.Filled.Tune,
+                    required = false,
+                    onClick = { Setup.openWriteSettings(context) },
+                ),
+            )
+            if (!battery) add(
+                SetupItem(
+                    title = "Unrestricted battery",
+                    subtitle = "Keeps the handle alive in the background",
+                    icon = Icons.Filled.BatteryFull,
+                    required = false,
+                    onClick = { Setup.openBatterySettings(context) },
+                ),
+            )
+        }
+
+        if (missing.isNotEmpty()) {
+            Spacer(Modifier.height(Dimens.m))
+            SeekerCard(padding = 0.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = Dimens.l, end = Dimens.l, top = Dimens.l, bottom = Dimens.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Finish setup",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "${missing.size} left",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textMuted,
+                    )
+                }
+                missing.forEachIndexed { index, item ->
+                    SetupRow(item)
+                    if (index != missing.lastIndex) {
+                        Box(
+                            Modifier
+                                .padding(start = 66.dp)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.outline),
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(Dimens.xl))
-        PreviewCard()
+
+        PieStage(
+            actions = actions,
+            look = look,
+            height = 300.dp,
+            hoverIndex = actions.size / 2,
+        ) {
+            Button(
+                onClick = onPractice,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(Dimens.l)
+                    .height(52.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accentSoft,
+                    contentColor = colors.onAccentSoft,
+                ),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Practice", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+
         Spacer(Modifier.height(Dimens.l))
-        FeatureGrid(onOpenSlices = onOpenSlices)
+
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+                FeatureTile(
+                    title = "Slices",
+                    subtitle = "${actions.size} in the pie",
+                    icon = Icons.Filled.PieChart,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(1) },
+                )
+                FeatureTile(
+                    title = "Handle",
+                    subtitle = if (handle.side == HandleSide.LEFT) "Left edge" else "Right edge",
+                    icon = Icons.Filled.Gesture,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(3) },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+                FeatureTile(
+                    title = "Look",
+                    subtitle = if (look.theme == PieTheme.GLASS) "Glass" else "Expressive",
+                    icon = Icons.Filled.Palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(2) },
+                )
+                FeatureTile(
+                    title = "Practice",
+                    subtitle = "Try it safely",
+                    icon = Icons.Filled.PlayArrow,
+                    modifier = Modifier.weight(1f),
+                    onClick = onPractice,
+                )
+            }
+        }
     }
 }
+
+private data class SetupItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val required: Boolean,
+    val onClick: () -> Unit,
+)
 
 @Composable
 private fun StatusCard(enabled: Boolean, onClick: () -> Unit) {
@@ -99,7 +262,7 @@ private fun StatusCard(enabled: Boolean, onClick: () -> Unit) {
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = if (enabled) {
-                        "Swipe in from the right edge"
+                        "Swipe in from the edge of the screen"
                     } else {
                         "Tap to grant accessibility access"
                     },
@@ -124,72 +287,54 @@ private fun StatusCard(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PreviewCard() {
+private fun SetupRow(item: SetupItem) {
     val colors = Seeker.colors
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(320.dp)
-            .clip(RoundedCornerShape(Radii.hero))
-            .background(androidx.compose.ui.graphics.Color(0xFF08070C))
-            .border(1.dp, colors.outline, RoundedCornerShape(Radii.hero)),
+            .clickable(onClick = item.onClick)
+            .padding(horizontal = Dimens.l, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
     ) {
-        PiePreview(
-            sliceCount = 5,
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 76.dp),
-        )
-
-        Button(
-            onClick = {},
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(Dimens.l)
-                .height(54.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accentSoft,
-                contentColor = colors.onAccentSoft,
-            ),
+                .size(40.dp)
+                .clip(Radii.chip.let { androidx.compose.foundation.shape.RoundedCornerShape(it) })
+                .background(
+                    if (item.required) colors.accent.copy(alpha = 0.16f)
+                    else colors.surfaceHigh,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Practice", style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-private fun FeatureGrid(onOpenSlices: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
-            FeatureTile(
-                title = "Slices",
-                subtitle = "Add up to 7",
-                icon = Icons.Filled.PieChart,
-                modifier = Modifier.weight(1f),
-            )
-            FeatureTile(
-                title = "Rings",
-                subtitle = "Nest a group",
-                icon = Icons.Filled.RadioButtonChecked,
-                modifier = Modifier.weight(1f),
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = if (item.required) colors.accent else colors.textMuted,
+                modifier = Modifier.size(19.dp),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
-            FeatureTile(
-                title = "Sliders",
-                subtitle = "Brightness and Media volume",
-                icon = Icons.Filled.Tune,
-                modifier = Modifier.weight(1f),
+        Column(Modifier.weight(1f)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            FeatureTile(
-                title = "Handle",
-                subtitle = "Right edge",
-                icon = Icons.Filled.Gesture,
-                modifier = Modifier.weight(1f),
+        }
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(colors.surfaceHigh)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = "Set up",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accent,
             )
         }
     }
@@ -199,17 +344,17 @@ private fun FeatureGrid(onOpenSlices: () -> Unit) {
 private fun FeatureTile(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val colors = Seeker.colors
-    SeekerCard(modifier = modifier, padding = Dimens.l) {
+    SeekerCard(modifier = modifier, padding = Dimens.l, onClick = onClick) {
         IconBubble(icon = icon)
         Spacer(Modifier.height(Dimens.m))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             color = colors.text,
         )
         Spacer(Modifier.height(2.dp))

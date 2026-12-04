@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -65,6 +66,41 @@ class FanView(
             field = value
             invalidate()
         }
+
+    /** Practice mode: the view accepts touches and reports instead of acting. */
+    var practice: Boolean = false
+    var onHoverSlice: ((Int) -> Unit)? = null
+    var onPickSlice: ((Int) -> Unit)? = null
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!practice) return super.onTouchEvent(event)
+
+        val hubX = if (side == HandleSide.LEFT) 0f else width - hubInset
+        val dx = event.x - hubX
+        val dy = event.y - height / 2f
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                val index = hitTest(dx, dy)
+                setHover(index)
+                onHoverSlice?.invoke(index)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val index = selectIndex(dx, dy)
+                setHover(-1)
+                onHoverSlice?.invoke(-1)
+                onPickSlice?.invoke(index)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                setHover(-1)
+                onHoverSlice?.invoke(-1)
+                return true
+            }
+        }
+        return true
+    }
 
     private val path = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }

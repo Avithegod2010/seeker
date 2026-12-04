@@ -4,6 +4,8 @@
     <!-- Needed only for the brightness slices; granted through the system's
          "Modify system settings" screen, never requested silently. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- Offered on the Home screen, never required. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:allowBackup="false"
@@ -22,6 +24,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.practice.PracticeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Seeker" />
 
         <service
             android:name=".overlay.SeekerAccessibilityService"

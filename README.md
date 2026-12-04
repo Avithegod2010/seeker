@@ -18,7 +18,7 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | 6 | Slices screen | done |
 | 7 | Handle screen | done |
 | 8 | Look: themes | done |
-| 9 | Home and first run | planned |
+| 9 | Home and first run | done |
 | 10 | Settings, reliability, backup | planned |
 | 11 | Practice and polish | planned |
 | 12 | Release hardening | planned |

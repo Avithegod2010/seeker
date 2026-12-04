@@ -1,5 +1,6 @@
 package dev.seeker.ui.shell
 
+import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -40,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seeker.ui.practice.PracticeActivity
 import dev.seeker.ui.screens.HandleScreen
 import dev.seeker.ui.screens.HomeScreen
 import dev.seeker.ui.screens.LookScreen
@@ -67,6 +70,10 @@ fun SeekerRoot() {
     SeekerTheme {
         var selected by rememberSaveable { mutableIntStateOf(0) }
         val colors = Seeker.colors
+        val context = LocalContext.current
+        val startPractice: () -> Unit = {
+            context.startActivity(Intent(context, PracticeActivity::class.java))
+        }
 
         Column(
             modifier = Modifier
@@ -84,7 +91,10 @@ fun SeekerRoot() {
                     label = "tab",
                 ) { index ->
                     when (index) {
-                        0 -> HomeScreen(onOpenSlices = { selected = 1 })
+                        0 -> HomeScreen(
+                            onNavigate = { selected = it },
+                            onPractice = startPractice,
+                        )
                         1 -> SlicesScreen()
                         2 -> LookScreen()
                         3 -> HandleScreen()
@@ -96,6 +106,7 @@ fun SeekerRoot() {
             SeekerBottomBar(
                 selected = selected,
                 onSelect = { selected = it },
+                onPractice = startPractice,
                 modifier = Modifier.navigationBarsPadding(),
             )
         }
@@ -106,6 +117,7 @@ fun SeekerRoot() {
 private fun SeekerBottomBar(
     selected: Int,
     onSelect: (Int) -> Unit,
+    onPractice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Seeker.colors
@@ -143,7 +155,7 @@ private fun SeekerBottomBar(
                 .size(56.dp)
                 .clip(CircleShape)
                 .background(colors.accent)
-                .clickable { onSelect(0) },
+                .clickable { onPractice() },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
