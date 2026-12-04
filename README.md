@@ -11,7 +11,7 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | Part | Scope | State |
 | --- | --- | --- |
 | 1 | Foundation, design system, app shell | done |
-| 2 | Overlay spine: accessibility service, handle, gestures | in progress |
+| 2 | Overlay spine: accessibility service, handle, gestures | done |
 | 3 | Pie engine: geometry, hit-testing, motion | planned |
 | 4 | Action framework and core actions | planned |
 | 5 | Slice picker | planned |
