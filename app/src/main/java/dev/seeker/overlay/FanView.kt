@@ -10,10 +10,13 @@ import android.graphics.Typeface
 import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import dev.seeker.core.action.Action
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * The fan. Visual only: it lives in a non-touchable window and never handles input.
@@ -34,6 +37,14 @@ class FanView(context: Context, private val radius: Float) : View(context) {
 
     private var sliceCount = 5
 
+    /** Slices to draw; empty until the configuration layer provides content. */
+    var slices: List<Action> = emptyList()
+        set(value) {
+            field = value
+            sliceCount = value.size.coerceIn(1, 7)
+            invalidate()
+        }
+
     private val path = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -49,6 +60,8 @@ class FanView(context: Context, private val radius: Float) : View(context) {
         textSize = dp(10.5f)
         textAlign = Paint.Align.CENTER
     }
+
+    private val iconPaint: Paint by lazy { AppIcons.paint(context, dp(30f), IdleIcon) }
 
     private var clock = ""
     private var date = ""
@@ -150,7 +163,37 @@ class FanView(context: Context, private val radius: Float) : View(context) {
             canvas.drawPath(path, fill)
         }
 
+        drawIcons(canvas, cx, cy, innerBase, outerBase, start, sweep, alpha)
         drawHub(canvas, cx, cy, innerBase, alpha)
+    }
+
+    private fun drawIcons(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        innerBase: Float,
+        outerBase: Float,
+        start: Float,
+        sweep: Float,
+        alpha: Int,
+    ) {
+        if (slices.isEmpty()) return
+
+        val midRadius = (innerBase + outerBase) / 2f
+        val baseSize = dp(30f)
+
+        for (index in slices.indices) {
+            val glyph = AppIcons.glyph(slices[index].icon) ?: continue
+            val growth = growthOf(index)
+            val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
+            val x = cx + midRadius * cos(angle).toFloat()
+            val y = cy + midRadius * sin(angle).toFloat()
+
+            iconPaint.textSize = baseSize * (1f + 0.10f * growth)
+            iconPaint.color = blend(IdleIcon, SelectedIcon, growth)
+            iconPaint.alpha = alpha
+            canvas.drawText(glyph, x, y + iconPaint.textSize * 0.36f, iconPaint)
+        }
     }
 
     private fun drawHub(canvas: Canvas, cx: Float, cy: Float, innerBase: Float, alpha: Int) {
@@ -225,5 +268,7 @@ class FanView(context: Context, private val radius: Float) : View(context) {
         val SelectedSlice = Color.rgb(0xC9, 0xB6, 0xF7)
         val Hub = Color.rgb(0x11, 0x10, 0x1A)
         val HubRing = Color.argb(0x59, 0xC9, 0xB6, 0xF7)
+        val IdleIcon = Color.rgb(0xCF, 0xC8, 0xDC)
+        val SelectedIcon = Color.rgb(0x24, 0x1F, 0x2F)
     }
 }

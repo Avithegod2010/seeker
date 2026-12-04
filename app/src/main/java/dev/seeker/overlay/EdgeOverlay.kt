@@ -6,10 +6,13 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
+import dev.seeker.core.action.ActionDispatcher
+import dev.seeker.core.action.DefaultPie
 
 /**
  * Two windows, on purpose.
@@ -48,6 +51,19 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var hovered = -1
     private var engaged = false
 
+    private val slices = DefaultPie.slices
+    private val dispatcher by lazy { ActionDispatcher(service) }
+
+    /** Hold on one slice for this long and it fires without lifting. */
+    private val holdDelayMs = 500L
+    private val holdTask = Runnable {
+        if (engaged && hovered >= 0) {
+            val index = hovered
+            closeGesture()
+            run(index)
+        }
+    }
+
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
         override fun onDisplayRemoved(displayId: Int) = Unit
@@ -85,7 +101,9 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         }
         if (!runCatching { windowManager.addView(stripView, stripLayout) }.isSuccess) return
 
-        val fanView = FanView(service, fanRadius().toFloat())
+        val fanView = FanView(service, fanRadius().toFloat()).apply {
+            slices = this@EdgeOverlay.slices
+        }
         val fanLayout = baseParams(fanRadius() + dp(28f), fanRadius() * 2 + dp(44f)).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             width = fanRadius() + dp(28f)
@@ -110,6 +128,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     fun detach() {
         handler.removeCallbacks(rebuildTask)
+        handler.removeCallbacks(holdTask)
         if (listening) {
             runCatching { displayManager.unregisterDisplayListener(displayListener) }
             listening = false
@@ -178,6 +197,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     override fun onPressStart(screenX: Float, screenY: Float) {
         engaged = true
+        handler.removeCallbacks(holdTask)
         strip?.setEngaged(true)
         setFanVisible(true)
         updateHover(screenX, screenY)
@@ -190,6 +210,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     override fun onPressEnd(screenX: Float, screenY: Float, cancelled: Boolean) {
         if (!engaged) return
         engaged = false
+        handler.removeCallbacks(holdTask)
 
         val index = if (cancelled) -1 else fan?.selectIndex(screenX, screenY, centreX(), centreY()) ?: -1
         hovered = -1
@@ -198,7 +219,34 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         strip?.setEngaged(false)
 
         if (index >= 0) {
-            Toast.makeText(service, "Slice ${index + 1}", Toast.LENGTH_SHORT).show()
+            run(index)
+        }
+    }
+
+    private fun closeGesture() {
+        engaged = false
+        handler.removeCallbacks(holdTask)
+        hovered = -1
+        setFanVisible(false)
+        strip?.setEngaged(false)
+    }
+
+    private fun run(index: Int) {
+        val action = slices.getOrNull(index) ?: return
+
+        if (!dispatcher.canRun(action)) {
+            Log.w(TAG, "cannot run ${action.id}: ${action.capability}")
+            Toast.makeText(
+                service,
+                "${action.label} needs a permission Seeker does not have yet",
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+
+        if (!dispatcher.perform(action)) {
+            Log.w(TAG, "action failed: ${action.id}")
+            Toast.makeText(service, "Couldn't run ${action.label}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -208,9 +256,18 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (index != hovered && index >= 0) strip?.tick()
         hovered = index
         view.setHover(index)
+
+        handler.removeCallbacks(holdTask)
+        if (engaged && index >= 0) {
+            handler.postDelayed(holdTask, holdDelayMs)
+        }
     }
 
     private fun setFanVisible(visible: Boolean) {
         fan?.open = visible
+    }
+
+    private companion object {
+        const val TAG = "Seeker"
     }
 }
