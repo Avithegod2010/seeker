@@ -2,6 +2,7 @@ package dev.seeker.overlay
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.PorterDuff
 import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
@@ -131,7 +132,12 @@ class HandleStrip(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (engaged) return
+        if (engaged) {
+            // A translucent window keeps its last frame when nothing is drawn, so the
+            // pill has to be cleared rather than skipped.
+            canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+            return
+        }
         HandlePainter.draw(canvas, width, height, config, density)
     }
 }

@@ -3,6 +3,7 @@ package dev.seeker.overlay
 import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -16,6 +17,11 @@ import dev.seeker.core.action.ActionDispatcher
 import dev.seeker.core.action.DefaultPie
 import dev.seeker.core.model.HandleConfig
 import dev.seeker.core.model.HandleSide
+import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieStyle
+import dev.seeker.core.model.PieTheme
+import dev.seeker.core.model.paletteFor
+import dev.seeker.core.model.toStyle
 
 /**
  * Two windows, on purpose.
@@ -40,6 +46,9 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private fun dp(value: Float): Int = (value * density).toInt()
 
     private var handleConfig = HandleConfig()
+    private var look = LookConfig()
+
+    private val audio: AudioManager = service.getSystemService(AudioManager::class.java)
 
     private var strip: HandleStrip? = null
     private var fan: FanView? = null
@@ -80,8 +89,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         fan?.slices = slices.toList()
     }
 
-    fun setHandle(value: HandleConfig) {
-        val previous = handleConfig
+    fun setHandle(value: HandleConfig) {        val previous = handleConfig
         handleConfig = value
 
         strip?.config = value
@@ -117,6 +125,22 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             runCatching { windowManager.updateViewLayout(fanView, fanLayout) }
         }
     }
+
+    fun setLook(value: LookConfig) {
+        val previousRadius = fanRadius()
+        look = value
+        fan?.style = style()
+
+        if (attached && fanRadius() != previousRadius) {
+            val fanView = fan ?: return
+            val fanLayout = fanParams ?: return
+            fanLayout.width = fanRadius() + dp(28f)
+            fanLayout.height = fanRadius() * 2 + dp(44f)
+            runCatching { windowManager.updateViewLayout(fanView, fanLayout) }
+        }
+    }
+
+    private fun style(): PieStyle = look.toStyle(fanRadius().toFloat(), density)
 
     private fun gravity(): Int =
         (if (handleConfig.side == HandleSide.LEFT) Gravity.START else Gravity.END) or
@@ -159,7 +183,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
         if (!runCatching { windowManager.addView(stripView, stripLayout) }.isSuccess) return
 
-        val fanView = FanView(service, fanRadius().toFloat()).apply {
+        val fanView = FanView(service, style()).apply {
             slices = this@EdgeOverlay.slices.toList()
             side = handleConfig.side
         }
@@ -257,7 +281,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (handleConfig.side == HandleSide.LEFT) -screenX else screenX - screenWidth()
 
     /** Pie radius, clamped so the fan still fits a landscape screen. */
-    private fun fanRadius(): Int = minOf(dp(169f), (screenHeight() - dp(64f)) / 2)
+    private fun fanRadius(): Int =
+        minOf(dp(look.radiusDp.toFloat()), (screenHeight() - dp(64f)) / 2)
 
     /* -----------------------------------------------------------------------------------------
      * Gesture routing
@@ -303,6 +328,12 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     private fun run(index: Int) {
         val action = slices.getOrNull(index) ?: return
+
+        if (look.sound) {
+            runCatching {
+                audio.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            }
+        }
 
         if (!dispatcher.canRun(action)) {
             Log.w(TAG, "cannot run ${action.id}: ${action.capability}")

@@ -2,10 +2,13 @@ package dev.seeker.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,328 +16,389 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.seeker.ui.components.PiePreview
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.seeker.core.data.LookConfigStore
+import dev.seeker.core.model.HubContent
+import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieTheme
+import dev.seeker.core.model.PieTint
+import dev.seeker.core.model.paletteFor
+import dev.seeker.core.model.toStyle
+import dev.seeker.overlay.FanView
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.components.SeekerSlider
 import dev.seeker.ui.components.SectionLabel
-import dev.seeker.ui.components.SettingRow
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LookScreen() {
+fun LookScreen() {    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember(context) { LookConfigStore(context) }
+    val look by store.config.collectAsStateWithLifecycle(initialValue = LookConfig())
     val colors = Seeker.colors
+
+    fun update(next: LookConfig) {
+        scope.launch { store.save(next) }
+    }
 
     ScreenScaffold(
         title = "Look",
         subtitle = "Pick a theme, then fine-tune it",
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .clip(RoundedCornerShape(Radii.hero))
-                .background(Color(0xFF08070C))
-                .border(1.dp, colors.outline, RoundedCornerShape(Radii.hero)),
-        ) {
-            PiePreview(sliceCount = 5, modifier = Modifier.fillMaxSize())
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = Dimens.m)
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.accentSoft)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    text = "Home",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onAccentSoft,
-                )
-            }
-        }
+        PreviewStage(look)
 
         Spacer(Modifier.height(Dimens.xl))
 
         SectionLabel("Theme")
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.xs),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.m),
-        ) {
-            ThemeCard(title = "Expressive", selected = true, modifier = Modifier.weight(1f))
-            ThemeCard(title = "Glass", selected = false, modifier = Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+            ThemeCard(
+                title = "Expressive",
+                look = look.copy(theme = PieTheme.EXPRESSIVE),
+                selected = look.theme == PieTheme.EXPRESSIVE,
+                modifier = Modifier.weight(1f),
+                onClick = { update(look.copy(theme = PieTheme.EXPRESSIVE)) },
+            )
+            ThemeCard(
+                title = "Glass",
+                look = look.copy(theme = PieTheme.GLASS),
+                selected = look.theme == PieTheme.GLASS,
+                modifier = Modifier.weight(1f),
+                onClick = { update(look.copy(theme = PieTheme.GLASS)) },
+            )
         }
 
-        Spacer(Modifier.height(Dimens.xl))
+        SectionLabel("Customize ${look.theme.label()}")
 
-        SectionLabel("Customize Expressive")
+        SeekerCard {
+            Text("Color", style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(Dimens.s))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.s),
+                verticalArrangement = Arrangement.spacedBy(Dimens.s),
+            ) {
+                PieTint.entries.forEach { tint ->
+                    TintChip(
+                        tint = tint,
+                        selected = look.tint == tint,
+                        onClick = { update(look.copy(tint = tint)) },
+                    )
+                }
+            }
 
-        SeekerCard(padding = 0.dp) {
-            SettingRow(
-                icon = Icons.Filled.Palette,
-                title = "Color",
-                subtitle = "Lilac · Dark",
-                trailing = { Chevron() },
-            )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.AutoAwesome,
+            Spacer(Modifier.height(Dimens.l))
+
+            SeekerSlider(
                 title = "Shape",
-                subtitle = "41% hole · 20 dp corners",
-                trailing = { Chevron() },
+                valueText = "${look.holePercent}% hole · ${look.cornerDp} dp",
+                value = look.holePercent.toFloat(),
+                range = LookConfig.HOLE_RANGE.start.toFloat()..LookConfig.HOLE_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(holePercent = it.toInt())) },
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Tune,
-                title = "Surface",
-                subtitle = "Shadow 69% · bevel · dim 35%",
-                trailing = { Chevron() },
+
+            SeekerSlider(
+                title = "Corners",
+                valueText = "${look.cornerDp} dp",
+                value = look.cornerDp.toFloat(),
+                range = LookConfig.CORNER_RANGE.start.toFloat()..LookConfig.CORNER_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(cornerDp = it.toInt())) },
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Gesture,
+
+            SeekerSlider(
                 title = "Icons",
-                subtitle = "30 dp",
-                trailing = { Chevron() },
+                valueText = "${look.iconDp} dp",
+                value = look.iconDp.toFloat(),
+                range = LookConfig.ICON_RANGE.start.toFloat()..LookConfig.ICON_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(iconDp = it.toInt())) },
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Refresh,
+
+            SeekerSlider(
                 title = "Motion",
-                subtitle = "100% · Fan",
-                trailing = { Chevron() },
+                valueText = "${look.motionPercent}%",
+                value = look.motionPercent.toFloat(),
+                range = LookConfig.MOTION_RANGE.start.toFloat()..LookConfig.MOTION_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(motionPercent = it.toInt())) },
             )
-            HorizontalDivider(color = colors.outline)
+
+            Spacer(Modifier.height(Dimens.s))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Dimens.l, vertical = Dimens.m),
+                    .clip(RoundedCornerShape(Radii.chip))
+                    .clickable { update(look.copy(tint = PieTint.LILAC, holePercent = 41, cornerDp = 20, iconDp = 30, motionPercent = 100)) }
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
+                    Text("Reset ${look.theme.label()}", style = MaterialTheme.typography.titleMedium, color = colors.text)
                     Text(
-                        text = "Reset Expressive",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.text,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Undo every change to this theme",
+                        "Undo every change to this theme",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textMuted,
                     )
                 }
-                Spacer(Modifier.width(Dimens.m))
-                OutlinedButton(
-                    onClick = {},
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.surfaceHigh)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
                 ) {
-                    Text(text = "Reset", style = MaterialTheme.typography.labelLarge)
+                    Text("Reset", style = MaterialTheme.typography.labelLarge, color = colors.text)
                 }
             }
         }
 
-        Spacer(Modifier.height(Dimens.xl))
-
         SectionLabel("In every theme")
 
         SeekerCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Pie size",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "169 dp",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                )
-            }
-            Box(Modifier.padding(horizontal = Dimens.l)) {
-                FakeSlider(0.62f)
-            }
+            SeekerSlider(
+                title = "Pie size",
+                valueText = "${look.radiusDp} dp",
+                value = look.radiusDp.toFloat(),
+                range = LookConfig.RADIUS_RANGE.start.toFloat()..LookConfig.RADIUS_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(radiusDp = it.toInt())) },
+            )
 
-            HorizontalDivider(color = colors.outline)
-
-            SettingRow(
-                icon = Icons.Filled.Tune,
+            ToggleRow(
                 title = "Fill the edge",
-                subtitle = "Slices spread along the whole edge, however many. The outer ring follows them.",
-                trailing = { StaticSwitch(checked = true) },
+                subtitle = "Slices spread along the whole edge, however many.",
+                checked = look.fillEdge,
+                onToggle = { update(look.copy(fillEdge = it)) },
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.RadioButtonChecked,
-                title = "Center of the pie",
-                subtitle = "Clock",
-                trailing = { Chevron() },
-            )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.VolumeUp,
+
+            Spacer(Modifier.height(Dimens.s))
+
+            Text("Center of the pie", style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(Dimens.s))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                HubContent.entries.forEach { content ->
+                    ChoiceChip(
+                        label = content.label(),
+                        selected = look.centre == content,
+                        onClick = { update(look.copy(centre = content)) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(Dimens.m))
+
+            ToggleRow(
                 title = "Sound",
-                subtitle = "Off",
-                trailing = { Chevron() },
+                subtitle = "A click when a slice fires.",
+                checked = look.sound,
+                onToggle = { update(look.copy(sound = it)) },
             )
         }
+    }
+}
+
+@Composable
+private fun PreviewStage(look: LookConfig) {
+    val colors = Seeker.colors
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(Radii.hero)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(240.dp)
+            .clip(shape)
+            .background(Color(0xFF08070C))
+            .border(1.dp, colors.outline, shape),
+    ) {
+        val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
+        val insetPx = with(density) { 26.dp.toPx() }
+        val style = look.toStyle(radiusPx, density.density)
+
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx -> FanView(ctx, style, insetPx).apply { open = true; setHover(1) } },
+            update = { view ->
+                view.style = look.toStyle(radiusPx, density.density)
+                view.open = true
+            },
+        )
     }
 }
 
 @Composable
 private fun ThemeCard(
     title: String,
+    look: LookConfig,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val colors = Seeker.colors
+    val density = LocalDensity.current
     val shape = RoundedCornerShape(Radii.card)
+
     Column(
         modifier = modifier
             .clip(shape)
-            .background(colors.surface, shape)
+            .background(colors.surface)
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) colors.accent else colors.outline,
                 shape = shape,
-            ),
+            )
+            .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
-                .background(Color(0xFF08070C)),
+                .height(118.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF17131F), Color(0xFF2A2138)),
+                    ),
+                ),
         ) {
-            PiePreview(sliceCount = 4, modifier = Modifier.fillMaxSize())
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(Dimens.s)
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = colors.onAccentSoft,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    FanView(ctx, look.toStyle(62.dp.value * density.density, density.density), 6f * density.density)
+                        .apply {
+                            open = true
+                            setHover(2)
+                        }
+                },
+                update = { view ->
+                    view.style = look.toStyle(62.dp.value * density.density, density.density)
+                },
+            )
         }
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(Dimens.m),
         )
     }
 }
 
-/** Static, non-interactive slider used by the placeholder screens. */
 @Composable
-internal fun FakeSlider(fraction: Float) {
-    val colors = Seeker.colors
-    val amount = fraction.coerceIn(0f, 1f)
-    val trackShape = RoundedCornerShape(50)
-    Box(
+private fun TintChip(tint: PieTint, selected: Boolean, onClick: () -> Unit) {    val colors = Seeker.colors
+    val palette = paletteFor(tint)
+    val shape = CircleShape
+
+    Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(22.dp),
+            .clip(shape)
+            .background(if (selected) colors.accentDeep else colors.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(trackShape)
-                .background(colors.surfaceHigh),
+                .size(13.dp)
+                .clip(CircleShape)
+                .background(Color(palette.selected)),
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxWidth(amount)
-                .height(6.dp)
-                .clip(trackShape)
-                .background(colors.accent),
+        Text(
+            text = tint.label(),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.text else colors.textMuted,
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxWidth(amount),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-            )
-        }
     }
 }
 
 @Composable
-private fun Chevron() {
-    Icon(
-        imageVector = Icons.Filled.ChevronRight,
-        contentDescription = null,
-        tint = Seeker.colors.textMuted,
-        modifier = Modifier.size(20.dp),
-    )
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = Seeker.colors
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.accentDeep else colors.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.text else colors.textMuted,
+        )
+    }
 }
 
 @Composable
-private fun StaticSwitch(checked: Boolean) {
+private fun ToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
     val colors = Seeker.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.surfaceAccent,
-            checkedTrackColor = colors.accent,
-            uncheckedThumbColor = colors.text,
-            uncheckedTrackColor = colors.surfaceHigh,
-            uncheckedBorderColor = colors.outline,
-        ),
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.surfaceAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.outline,
+            ),
+        )
+    }
+}
+
+private fun PieTheme.label(): String = when (this) {
+    PieTheme.EXPRESSIVE -> "Expressive"
+    PieTheme.GLASS -> "Glass"
+}
+
+private fun PieTint.label(): String = when (this) {
+    PieTint.LILAC -> "Lilac"
+    PieTint.MONO -> "Mono"
+    PieTint.OCEAN -> "Ocean"
+    PieTint.SUNSET -> "Sunset"
+}
+
+private fun HubContent.label(): String = when (this) {
+    HubContent.CLOCK -> "Clock"
+    HubContent.DATE -> "Date"
+    HubContent.NONE -> "Nothing"
 }

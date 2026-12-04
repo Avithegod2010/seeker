@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
 import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.HandleConfigStore
+import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,12 @@ class SeekerAccessibilityService : AccessibilityService() {
         scope.launch {
             HandleConfigStore(applicationContext).config.collect { config ->
                 created.setHandle(config)
+            }
+        }
+
+        scope.launch {
+            LookConfigStore(applicationContext).config.collect { look ->
+                created.setLook(look)
             }
         }
     }

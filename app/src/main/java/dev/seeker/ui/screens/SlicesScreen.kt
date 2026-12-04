@@ -51,7 +51,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionRegistry
+import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.toStyle
 import dev.seeker.overlay.FanView
 import dev.seeker.ui.components.IconGlyph
 import dev.seeker.ui.components.ScreenScaffold
@@ -69,6 +72,8 @@ fun SlicesScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember(context) { PieConfigStore(context) }
+    val lookStore = remember(context) { LookConfigStore(context) }
+    val look by lookStore.config.collectAsStateWithLifecycle(initialValue = LookConfig())
     val storedIds by store.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
 
     var localIds by remember { mutableStateOf(storedIds) }
@@ -87,7 +92,7 @@ fun SlicesScreen() {
         title = "Slices",
         subtitle = "Up to 7, top to bottom",
     ) {
-        PieStage(actions)
+        PieStage(actions = actions, look = look)
 
         Spacer(Modifier.height(Dimens.xl))
 
@@ -164,7 +169,7 @@ fun SlicesScreen() {
  * The real renderer, inset slightly so the hub is not clipped by the card.
  */
 @Composable
-private fun PieStage(actions: List<Action>) {
+private fun PieStage(actions: List<Action>, look: LookConfig) {
     val colors = Seeker.colors
     val density = LocalDensity.current
     val shape = RoundedCornerShape(Radii.hero)
@@ -179,17 +184,19 @@ private fun PieStage(actions: List<Action>) {
     ) {
         val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
         val insetPx = with(density) { 30.dp.toPx() }
+        val style = look.toStyle(radiusPx, density.density)
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                FanView(ctx, radiusPx, insetPx).apply {
+                FanView(ctx, style, insetPx).apply {
                     open = true
                     setHover(actions.size / 2)
                 }
             },
             update = { view ->
                 view.slices = actions
+                view.style = look.toStyle(radiusPx, density.density)
                 view.open = true
             },
         )
