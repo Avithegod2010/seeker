@@ -24,7 +24,14 @@ import kotlin.math.sin
  * Geometry, motion and the centre hub are real here; slice content (icons and
  * actions) arrives with the configuration layer in parts 4-6.
  */
-class FanView(context: Context, private val radius: Float) : View(context) {
+class FanView(
+    context: Context,
+    private val radius: Float,
+    /** Pulls the hub in from the right edge. Zero in the overlay, where the hub
+     *  belongs on the screen edge; a little in the app preview so the hub is not
+     *  cut in half by the card. */
+    private val hubInset: Float = 0f,
+) : View(context) {
 
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
@@ -127,7 +134,7 @@ class FanView(context: Context, private val radius: Float) : View(context) {
     override fun onDraw(canvas: Canvas) {
         if (openProgress <= 0.01f) return
 
-        val cx = width.toFloat()
+        val cx = width - hubInset
         val cy = height / 2f
 
         val spread = 0.86f + 0.14f * openProgress

@@ -3,6 +3,7 @@ package dev.seeker.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,11 +38,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionRegistry
@@ -52,16 +61,25 @@ import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
 import kotlinx.coroutines.launch
-import kotlin.math.min
+
+private val RowHeight = 74.dp
 
 @Composable
 fun SlicesScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember(context) { PieConfigStore(context) }
-    val ids by store.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
-    val actions = remember(ids) { ids.mapNotNull { ActionRegistry.find(it) } }
+    val storedIds by store.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
 
+    var localIds by remember { mutableStateOf(storedIds) }
+    var draggingIndex by remember { mutableIntStateOf(-1) }
+
+    // Follow the store, except while a drag is in flight so the row cannot jump.
+    LaunchedEffect(storedIds) {
+        if (draggingIndex < 0) localIds = storedIds
+    }
+
+    val actions = remember(localIds) { localIds.mapNotNull { ActionRegistry.find(it) } }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val colors = Seeker.colors
 
@@ -106,22 +124,36 @@ fun SlicesScreen() {
                     color = colors.textMuted,
                 )
             }
-            Spacer(Modifier.height(Dimens.m))
         } else {
             SeekerCard(padding = 0.dp) {
-                actions.forEachIndexed { index, action ->
-                    SliceRow(action = action, last = index == actions.lastIndex)
-                }
+                ReorderableSliceList(
+                    ids = localIds,
+                    onDraggingChanged = { draggingIndex = it },
+                    onReorder = { next ->
+                        localIds = next
+                        scope.launch { store.setSlices(next) }
+                    },
+                )
             }
-            Spacer(Modifier.height(Dimens.m))
         }
 
+        Spacer(Modifier.height(Dimens.m))
+
         AddSliceRow { pickerOpen = true }
+
+        Spacer(Modifier.height(Dimens.xs))
+
+        Text(
+            text = "Hold a row to move it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted.copy(alpha = 0.7f),
+            modifier = Modifier.padding(horizontal = Dimens.xs),
+        )
     }
 
     if (pickerOpen) {
         SlicePickerSheet(
-            slices = ids,
+            slices = localIds,
             onChange = { next -> scope.launch { store.setSlices(next) } },
             onDismiss = { pickerOpen = false },
         )
@@ -129,8 +161,7 @@ fun SlicesScreen() {
 }
 
 /**
- * The real renderer, not a drawing of it: the preview is the same [FanView] the
- * overlay shows, so what is on this screen is exactly what a swipe produces.
+ * The real renderer, inset slightly so the hub is not clipped by the card.
  */
 @Composable
 private fun PieStage(actions: List<Action>) {
@@ -146,14 +177,13 @@ private fun PieStage(actions: List<Action>) {
             .background(Color(0xFF08070C))
             .border(1.dp, colors.outline, shape),
     ) {
-        val radiusPx = with(density) {
-            min(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f)
-        }
+        val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
+        val insetPx = with(density) { 30.dp.toPx() }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                FanView(ctx, radiusPx).apply {
+                FanView(ctx, radiusPx, insetPx).apply {
                     open = true
                     setHover(actions.size / 2)
                 }
@@ -167,56 +197,133 @@ private fun PieStage(actions: List<Action>) {
 }
 
 @Composable
-private fun SliceRow(action: Action, last: Boolean) {
-    val colors = Seeker.colors
+private fun ReorderableSliceList(
+    ids: List<String>,
+    onDraggingChanged: (Int) -> Unit,
+    onReorder: (List<String>) -> Unit,
+) {
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val rowHeightPx = with(density) { RowHeight.toPx() }
+
+    var local by remember { mutableStateOf(ids) }
+    var dragging by remember { mutableIntStateOf(-1) }
+    var offset by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(ids) {
+        if (dragging < 0) local = ids
+    }
+
     Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Dimens.l, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.m),
-        ) {
-            Box(
+        local.forEachIndexed { index, id ->
+            val action = ActionRegistry.find(id) ?: return@forEachIndexed
+            val isDragging = index == dragging
+
+            Column(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(Radii.chip))
-                    .background(colors.accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
+                    .zIndex(if (isDragging) 1f else 0f)
+                    .graphicsLayer { translationY = if (isDragging) offset else 0f }
+                    .background(
+                        if (isDragging) Seeker.colors.surfaceHigh else Color.Transparent,
+                    )
+                    .pointerInput(local) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                dragging = index
+                                offset = 0f
+                                onDraggingChanged(index)
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+
+                                val from = dragging
+                                if (from < 0) return@detectDragGesturesAfterLongPress
+
+                                if (offset > rowHeightPx / 2f && from < local.lastIndex) {
+                                    local = local.toMutableList().apply { add(from + 1, removeAt(from)) }
+                                    dragging = from + 1
+                                    offset -= rowHeightPx
+                                    onDraggingChanged(dragging)
+                                } else if (offset < -rowHeightPx / 2f && from > 0) {
+                                    local = local.toMutableList().apply { add(from - 1, removeAt(from)) }
+                                    dragging = from - 1
+                                    offset += rowHeightPx
+                                    onDraggingChanged(dragging)
+                                }
+                            },
+                            onDragEnd = {
+                                dragging = -1
+                                offset = 0f
+                                onDraggingChanged(-1)
+                                onReorder(local)
+                            },
+                            onDragCancel = {
+                                dragging = -1
+                                offset = 0f
+                                onDraggingChanged(-1)
+                                onReorder(local)
+                            },
+                        )
+                    },
             ) {
-                IconGlyph(action.icon, size = 20.dp, tint = colors.accent)
+                SliceRow(action = action, dragging = isDragging)
+                if (index != local.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 68.dp),
+                        thickness = 1.dp,
+                        color = Seeker.colors.outline,
+                    )
+                }
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = action.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = action.hint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                imageVector = Icons.Filled.DragHandle,
-                contentDescription = "Reorder",
-                tint = colors.textMuted.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp),
+        }
+    }
+}
+
+@Composable
+private fun SliceRow(action: Action, dragging: Boolean) {
+    val colors = Seeker.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(RowHeight)
+            .padding(horizontal = Dimens.l),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(Radii.chip))
+                .background(colors.accent.copy(alpha = if (dragging) 0.24f else 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconGlyph(action.icon, size = 20.dp, tint = colors.accent)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = action.label,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = action.hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!last) {
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 68.dp),
-                thickness = 1.dp,
-                color = colors.outline,
-            )
-        }
+        Icon(
+            imageVector = Icons.Filled.DragHandle,
+            contentDescription = "Drag to reorder",
+            tint = colors.textMuted.copy(alpha = if (dragging) 1f else 0.7f),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

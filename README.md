@@ -15,7 +15,7 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | 3 | Pie engine: geometry, hit-testing, motion | done |
 | 4 | Action framework and core actions | done |
 | 5 | Slice picker | done |
-| 6 | Slices screen | planned |
+| 6 | Slices screen | done |
 | 7 | Handle screen | planned |
 | 8 | Look: themes | planned |
 | 9 | Home and first run | planned |
