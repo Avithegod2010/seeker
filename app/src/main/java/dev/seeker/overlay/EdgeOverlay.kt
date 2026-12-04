@@ -191,14 +191,13 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (!engaged) return
         engaged = false
 
-        if (!cancelled) updateHover(screenX, screenY)
-        val index = hovered
+        val index = if (cancelled) -1 else fan?.selectIndex(screenX, screenY, centreX(), centreY()) ?: -1
         hovered = -1
 
         setFanVisible(false)
         strip?.setEngaged(false)
 
-        if (!cancelled && index >= 0) {
+        if (index >= 0) {
             Toast.makeText(service, "Slice ${index + 1}", Toast.LENGTH_SHORT).show()
         }
     }
@@ -208,7 +207,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         val index = view.hitTest(screenX, screenY, centreX(), centreY())
         if (index != hovered && index >= 0) strip?.tick()
         hovered = index
-        view.hovered = index
+        view.setHover(index)
     }
 
     private fun setFanVisible(visible: Boolean) {

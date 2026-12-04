@@ -1,95 +1,223 @@
 package dev.seeker.overlay
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.Path
+import android.graphics.Typeface
 import android.view.View
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * Visual-only fan. Hosted in a non-touchable window, so it never steals input
- * from the app underneath; the handle window owns the gesture.
+ * The fan. Visual only: it lives in a non-touchable window and never handles input.
  *
- * Temporary geometry for the part 2 spike: part 3 replaces this with the real
- * renderer driven by configuration.
+ * Geometry, motion and the centre hub are real here; slice content (icons and
+ * actions) arrives with the configuration layer in parts 4-6.
  */
 class FanView(context: Context, private val radius: Float) : View(context) {
 
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
 
-    private val innerRadius = radius * 0.41f
-    private val sliceCount = 6
-    private val fanStart = 60f
-    private val fanTotal = 240f
-    private val gap = 2.2f
+    private val holeRatio = 0.41f
+    private val cornerRadius = dp(20f)
+    private val gapDeg = 1.1f
+    private val fanStart = 62f
+    private val fanTotal = 236f
 
+    private var sliceCount = 5
+
+    private val path = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val path = android.graphics.Path()
-    private val rect = RectF()
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-    var hovered: Int = -1
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidate()
-        }
+    private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(0xF2, 0xEF, 0xF7)
+        textSize = dp(19f)
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(0xB0, 0xF2, 0xEF, 0xF7)
+        textSize = dp(10.5f)
+        textAlign = Paint.Align.CENTER
+    }
 
-    /** Draws only while the handle is held; the window itself never appears or disappears. */
+    private var clock = ""
+    private var date = ""
+
+    /* -----------------------------------------------------------------------------------------
+     * State and motion
+     * --------------------------------------------------------------------------------------- */
+
     var open: Boolean = false
         set(value) {
             if (field == value) return
             field = value
-            invalidate()
+            if (value) {
+                refreshClock()
+                openAnimator.interpolator = DecelerateInterpolator(2.2f)
+            } else {
+                openAnimator.interpolator = AccelerateInterpolator(1.6f)
+            }
+            openAnimator.cancel()
+            openAnimator.setFloatValues(openProgress, if (value) 1f else 0f)
+            openAnimator.start()
         }
 
+    private var openProgress = 0f
+    private val openAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 230L
+        addUpdateListener {
+            openProgress = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    private var hovered = -1
+    private var previousHovered = -1
+    private var hoverProgress = 0f
+    private val hoverAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 140L
+        addUpdateListener {
+            hoverProgress = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    fun setHover(index: Int) {
+        if (index == hovered) return
+        previousHovered = hovered
+        hovered = index
+        hoverAnimator.cancel()
+        hoverAnimator.setFloatValues(0f, 1f)
+        hoverAnimator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        openAnimator.cancel()
+        hoverAnimator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    /* -----------------------------------------------------------------------------------------
+     * Drawing
+     * --------------------------------------------------------------------------------------- */
+
     override fun onDraw(canvas: Canvas) {
-        if (!open) return
+        if (openProgress <= 0.01f) return
 
         val cx = width.toFloat()
         val cy = height / 2f
-        val sweep = fanTotal / sliceCount
+
+        val spread = 0.86f + 0.14f * openProgress
+        val total = fanTotal * spread
+        val start = fanStart + (fanTotal - total) / 2f
+        val sweep = total / sliceCount
+
+        val base = radius * (0.90f + 0.10f * openProgress)
+        val outerBase = base
+        val innerBase = base * holeRatio
+
+        val alpha = (255 * openProgress).roundToInt().coerceIn(0, 255)
 
         for (index in 0 until sliceCount) {
-            val from = fanStart + index * sweep + gap / 2f
-            val to = fanStart + (index + 1) * sweep - gap / 2f
-            val chosen = index == hovered
-            val outer = if (chosen) radius * 1.03f else radius
-            val inner = if (chosen) innerRadius * 0.94f else innerRadius
+            val growth = growthOf(index)
+            val outer = outerBase * (1f + 0.055f * growth)
+            val inner = innerBase * (1f - 0.05f * growth)
+            val gap = gapDeg * (1f - 0.55f * growth)
 
-            path.reset()
-            rect.set(cx - outer, cy - outer, cx + outer, cy + outer)
-            path.arcTo(rect, from, to - from, false)
-            rect.set(cx - inner, cy - inner, cx + inner, cy + inner)
-            path.arcTo(rect, to, -(to - from), false)
-            path.close()
+            PieGeometry.slice(
+                path = path,
+                cx = cx,
+                cy = cy,
+                outer = outer,
+                inner = inner,
+                startDeg = start + index * sweep + gap,
+                endDeg = start + (index + 1) * sweep - gap,
+                corner = cornerRadius,
+            )
 
-            fill.color = if (chosen) SelectedSlice else IdleSlice
+            fill.color = blend(IdleSlice, SelectedSlice, growth)
+            fill.alpha = alpha
             canvas.drawPath(path, fill)
         }
 
-        fill.color = Hub
-        canvas.drawCircle(cx, cy, innerRadius * 0.92f, fill)
-        stroke.color = HubRing
-        stroke.strokeWidth = dp(1.2f)
-        canvas.drawCircle(cx, cy, innerRadius * 0.92f, stroke)
+        drawHub(canvas, cx, cy, innerBase, alpha)
     }
 
-    /** Slice under a screen-space point, or -1. */
-    fun hitTest(screenX: Float, screenY: Float, centreX: Float, centreY: Float): Int {
+    private fun drawHub(canvas: Canvas, cx: Float, cy: Float, innerBase: Float, alpha: Int) {
+        fill.color = Hub
+        fill.alpha = alpha
+        canvas.drawCircle(cx, cy, innerBase * 0.97f, fill)
+
+        ring.color = HubRing
+        ring.alpha = (alpha * 0.6f).roundToInt()
+        ring.strokeWidth = dp(1.2f)
+        canvas.drawCircle(cx, cy, innerBase * 0.97f, ring)
+
+        // The hub centre sits on the screen edge, so the readout is placed in the
+        // visible half rather than centred on a half-clipped circle.
+        val textX = cx - innerBase * 0.46f
+        val textAlpha = (alpha * ((openProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)).roundToInt()
+
+        timePaint.alpha = textAlpha
+        datePaint.alpha = (textAlpha * 0.75f).roundToInt()
+
+        canvas.drawText(clock, textX, cy + dp(2f), timePaint)
+        canvas.drawText(date, textX, cy + dp(17f), datePaint)
+    }
+
+    private fun growthOf(index: Int): Float = when (index) {
+        hovered -> hoverProgress
+        previousHovered -> 1f - hoverProgress
+        else -> 0f
+    }
+
+    /* -----------------------------------------------------------------------------------------
+     * Hit testing and content
+     * --------------------------------------------------------------------------------------- */
+
+    fun hitTest(screenX: Float, screenY: Float, centreX: Float, centreY: Float): Int =
+        PieGeometry.angularIndex(
+            dx = screenX - centreX,
+            dy = screenY - centreY,
+            inner = radius * holeRatio,
+            outer = radius,
+            startDeg = fanStart,
+            sweepDeg = fanTotal,
+            count = sliceCount,
+        )
+
+    /** Index to act on at release: inside the ring wins, otherwise the flick direction. */
+    fun selectIndex(screenX: Float, screenY: Float, centreX: Float, centreY: Float): Int {
         val dx = screenX - centreX
         val dy = screenY - centreY
-        val distance = kotlin.math.hypot(dx, dy)
-        if (distance < innerRadius * 0.94f || distance > radius * 1.06f) return -1
+        val strict = hitTest(screenX, screenY, centreX, centreY)
+        if (strict >= 0) return strict
+        return PieGeometry.angularIndexByAngle(dx, dy, fanStart, fanTotal, sliceCount)
+    }
 
-        var angle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
-        if (angle < 0f) angle += 360f
-        if (angle < fanStart || angle > fanStart + fanTotal) return -1
+    private fun refreshClock() {
+        val now = Date()
+        clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        date = SimpleDateFormat("EEE d", Locale.getDefault()).format(now)
+    }
 
-        val sweep = fanTotal / sliceCount
-        return ((angle - fanStart) / sweep).toInt().coerceIn(0, sliceCount - 1)
+    private fun blend(from: Int, to: Int, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        val a = (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * f).roundToInt()
+        val r = (Color.red(from) + (Color.red(to) - Color.red(from)) * f).roundToInt()
+        val g = (Color.green(from) + (Color.green(to) - Color.green(from)) * f).roundToInt()
+        val b = (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * f).roundToInt()
+        return Color.argb(a, r, g, b)
     }
 
     private companion object {
