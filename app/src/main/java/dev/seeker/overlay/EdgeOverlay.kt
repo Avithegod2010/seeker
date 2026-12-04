@@ -178,6 +178,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     override fun onPressStart(screenX: Float, screenY: Float) {
         engaged = true
+        strip?.setEngaged(true)
         setFanVisible(true)
         updateHover(screenX, screenY)
     }
@@ -195,6 +196,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         hovered = -1
 
         setFanVisible(false)
+        strip?.setEngaged(false)
 
         if (!cancelled && index >= 0) {
             Toast.makeText(service, "Slice ${index + 1}", Toast.LENGTH_SHORT).show()
