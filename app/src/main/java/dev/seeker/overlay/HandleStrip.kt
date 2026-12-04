@@ -9,6 +9,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import dev.seeker.core.model.HandleConfig
+import dev.seeker.core.model.HapticStrength
 
 /**
  * The collapsed handle and the only touchable surface. It never resizes during a
@@ -36,6 +37,8 @@ class HandleStrip(
             field = value
             invalidate()
         }
+
+    var haptic: HapticStrength = HapticStrength.MEDIUM
 
     private val handler = Handler(Looper.getMainLooper())
     private val staleGuard = Runnable { listener.onPressEnd(0f, 0f, true) }
@@ -128,7 +131,12 @@ class HandleStrip(
 
     /** Light tick when the pointer crosses into a new slice. */
     fun tick() {
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        val constant = when (haptic) {
+            HapticStrength.LIGHT -> HapticFeedbackConstants.CLOCK_TICK
+            HapticStrength.MEDIUM -> HapticFeedbackConstants.KEYBOARD_TAP
+            HapticStrength.STRONG -> HapticFeedbackConstants.LONG_PRESS
+        }
+        performHapticFeedback(constant)
     }
 
     override fun onDraw(canvas: Canvas) {

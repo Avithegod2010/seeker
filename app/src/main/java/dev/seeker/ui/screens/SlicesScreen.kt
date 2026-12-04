@@ -104,12 +104,16 @@ fun SlicesScreen() {
                 text = "In the pie, top to bottom",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(Dimens.s))
             Text(
                 text = "${actions.size} of ${PieConfigStore.MAX_SLICES}",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textMuted,
+                maxLines = 1,
             )
         }
 

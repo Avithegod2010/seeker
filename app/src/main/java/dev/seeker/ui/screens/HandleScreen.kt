@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,13 +90,13 @@ fun HandleScreen() {
         SectionLabel("Size and position")
 
         SeekerCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column {
                 Text(
                     text = if (config.side == HandleSide.LEFT) "Left handle" else "Right handle",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.text,
                 )
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = "${config.lengthDp} dp long · ${config.thicknessDp} dp thick",
                     style = MaterialTheme.typography.bodyMedium,
@@ -131,12 +133,21 @@ fun HandleScreen() {
 
         SeekerCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Shape", style = MaterialTheme.typography.titleMedium, color = colors.text)
-                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "Shape",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Dimens.s))
                 Text(
                     text = config.shape.label(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -237,7 +248,7 @@ private fun ShapeGrid(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(86.dp)
+                            .heightIn(min = 86.dp)
                             .clip(shapeShape)
                             .background(colors.surfaceHigh)
                             .border(

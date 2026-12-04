@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +46,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.seeker.core.data.SettingsStore
+import dev.seeker.core.model.AppSettings
+import dev.seeker.core.model.ThemeMode
 import dev.seeker.ui.practice.PracticeActivity
 import dev.seeker.ui.screens.HandleScreen
 import dev.seeker.ui.screens.HomeScreen
@@ -67,10 +73,19 @@ private val Tabs = listOf(
 
 @Composable
 fun SeekerRoot() {
-    SeekerTheme {
+    val context = LocalContext.current
+    val settings by remember(context) { SettingsStore(context).settings }
+        .collectAsStateWithLifecycle(initialValue = AppSettings())
+
+    val darkTheme = when (settings.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+
+    SeekerTheme(darkTheme = darkTheme) {
         var selected by rememberSaveable { mutableIntStateOf(0) }
         val colors = Seeker.colors
-        val context = LocalContext.current
         val startPractice: () -> Unit = {
             context.startActivity(Intent(context, PracticeActivity::class.java))
         }
@@ -123,6 +138,10 @@ private fun SeekerBottomBar(
     val colors = Seeker.colors
     val barShape = RoundedCornerShape(30.dp)
 
+    // Large system fonts would clip the selected label, so the bar drops labels
+    // instead of overflowing.
+    val compact = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -142,8 +161,9 @@ private fun SeekerBottomBar(
                 NavItem(
                     tab = tab,
                     selected = index == selected,
+                    showLabel = !compact,
                     onClick = { onSelect(index) },
-                    modifier = if (index == selected) Modifier.weight(1f) else Modifier,
+                    modifier = if (index == selected && !compact) Modifier.weight(1f) else Modifier,
                 )
             }
         }
@@ -172,6 +192,7 @@ private fun SeekerBottomBar(
 private fun NavItem(
     tab: Tab,
     selected: Boolean,
+    showLabel: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -192,7 +213,7 @@ private fun NavItem(
             tint = if (selected) colors.text else colors.textMuted,
             modifier = Modifier.size(19.dp),
         )
-        if (selected) {
+        if (selected && showLabel) {
             Spacer(Modifier.width(5.dp))
             Text(
                 text = tab.label,

@@ -17,6 +17,7 @@ import dev.seeker.core.action.ActionDispatcher
 import dev.seeker.core.action.DefaultPie
 import dev.seeker.core.model.HandleConfig
 import dev.seeker.core.model.HandleSide
+import dev.seeker.core.model.HapticStrength
 import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.PieStyle
 import dev.seeker.core.model.PieTheme
@@ -65,7 +66,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private val slices = mutableListOf<Action>().apply { addAll(DefaultPie.slices) }
 
     /** Hold on one slice for this long and it fires without lifting. */
-    private val holdDelayMs = 500L
+    private var holdDelayMs = 500L
+
     private val holdTask = Runnable {
         if (engaged && hovered >= 0) {
             val index = hovered
@@ -76,6 +78,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     private var hovered = -1
     private var engaged = false
+    private var paused = false
+    private var hapticStrength = HapticStrength.MEDIUM
 
     private val dispatcher by lazy { ActionDispatcher(service) }
 
@@ -87,6 +91,22 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         slices.clear()
         slices.addAll(value.take(7))
         fan?.slices = slices.toList()
+    }
+
+    /** Quick Settings tile and the Settings screen both drive this. */
+    fun setPaused(value: Boolean) {
+        if (paused == value) return
+        paused = value
+        if (paused) detach() else attach()
+    }
+
+    fun setHoldDelay(milliseconds: Int) {
+        holdDelayMs = milliseconds.toLong().coerceIn(150L, 2000L)
+    }
+
+    fun setHaptic(strength: HapticStrength) {
+        hapticStrength = strength
+        strip?.haptic = strength
     }
 
     fun setHandle(value: HandleConfig) {        val previous = handleConfig
@@ -175,7 +195,10 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     fun attach() {
         if (attached) return
 
-        val stripView = HandleStrip(service, this).apply { config = handleConfig }
+        val stripView = HandleStrip(service, this).apply {
+            config = handleConfig
+            haptic = hapticStrength
+        }
         val stripLayout = baseParams(
             dp(handleConfig.touchWidthDp.toFloat()),
             dp(handleConfig.lengthDp.toFloat()),

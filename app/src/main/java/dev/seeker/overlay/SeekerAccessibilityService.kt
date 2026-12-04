@@ -8,6 +8,7 @@ import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.HandleConfigStore
 import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +43,14 @@ class SeekerAccessibilityService : AccessibilityService() {
         scope.launch {
             LookConfigStore(applicationContext).config.collect { look ->
                 created.setLook(look)
+            }
+        }
+
+        scope.launch {
+            SettingsStore(applicationContext).settings.collect { settings ->
+                created.setPaused(!settings.enabled)
+                created.setHoldDelay(settings.holdDelayMs)
+                created.setHaptic(settings.haptic)
             }
         }
     }

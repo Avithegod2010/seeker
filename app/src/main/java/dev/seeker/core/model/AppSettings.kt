@@ -1,0 +1,19 @@
+package dev.seeker.core.model
+
+enum class ThemeMode { LIGHT, DARK, SYSTEM }
+
+enum class HapticStrength { LIGHT, MEDIUM, STRONG }
+
+/** App-wide behaviour, separate from how the pie looks. */
+data class AppSettings(
+    val enabled: Boolean = true,
+    val pauseInGames: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = false,
+    val haptic: HapticStrength = HapticStrength.MEDIUM,
+    val holdDelayMs: Int = 500,
+) {
+    companion object {
+        val HOLD_RANGE = 250..900
+    }
+}

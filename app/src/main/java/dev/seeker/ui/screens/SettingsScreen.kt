@@ -1,7 +1,9 @@
 package dev.seeker.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,271 +13,318 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.seeker.core.BackupManager
+import dev.seeker.core.Setup
+import dev.seeker.core.data.SettingsStore
+import dev.seeker.core.model.AppSettings
+import dev.seeker.core.model.HapticStrength
+import dev.seeker.core.model.ThemeMode
+import dev.seeker.ui.components.IconBubble
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.components.SeekerSlider
 import dev.seeker.ui.components.SectionLabel
-import dev.seeker.ui.components.SettingRow
-import dev.seeker.ui.screens.FakeSlider
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 
 @Composable
 fun SettingsScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember(context) { SettingsStore(context) }
+    val settings by store.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val colors = Seeker.colors
+
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = if (BackupManager.export(context, uri)) {
+                    "Backed up"
+                } else {
+                    "Couldn't write that file"
+                }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = if (BackupManager.import(context, uri)) {
+                    "Restored"
+                } else {
+                    "That file didn't look like a Seeker backup"
+                }
+            }
+        }
+    }
+
+    fun update(next: AppSettings) {
+        scope.launch { store.save(next) }
+    }
+
+    val version = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "—"
+    }
 
     ScreenScaffold(
         title = "Settings",
         subtitle = "Where it works, theme, feel and backup",
     ) {
         SeekerCard(padding = 0.dp) {
-            SettingRow(
-                icon = Icons.Filled.Shield,
-                title = "Reliability",
-                subtitle = "Uptime, battery and recovery",
-                trailing = { Chevron() },
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { update(settings.copy(enabled = !settings.enabled)) }
+                    .padding(horizontal = Dimens.l, vertical = Dimens.m),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+            ) {
+                IconBubble(icon = Icons.Filled.Settings, size = 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (settings.enabled) "Seeker is running" else "Seeker is paused",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Same switch as the Quick Settings tile",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                    )
+                }
+                Switch(
+                    checked = settings.enabled,
+                    onCheckedChange = { update(settings.copy(enabled = it)) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.surfaceAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.surfaceHigh,
+                        uncheckedBorderColor = colors.outline,
+                    ),
+                )
+            }
+
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(start = 66.dp))
+
+            InfoRow(
+                title = "Quick Settings tile",
+                subtitle = "Add Seeker to your quick settings to pause it from anywhere",
+                icon = Icons.Filled.GridView,
             )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Settings,
-                title = "Where Seeker works",
-                subtitle = "Pauses for games and video",
-                trailing = { Chevron() },
-            )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
+
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(start = 66.dp))
+
+            InfoRow(
+                title = "Permissions",
+                subtitle = "Accessibility, modify system settings and battery",
                 icon = Icons.Filled.Check,
-                title = "Seeker tile",
-                subtitle = "Added · tap to pause",
-                trailing = { Chevron() },
+                onClick = { Setup.openAccessibility(context) },
             )
         }
-
-        Text(
-            text = "While paused, handles disappear and nothing opens the pie. Swipes from the edge go to the app instead.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textMuted,
-            modifier = Modifier.padding(horizontal = Dimens.l, vertical = Dimens.m),
-        )
-
-        Spacer(Modifier.height(Dimens.m))
 
         SectionLabel("App theme")
 
         SeekerCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.s),
-            ) {
-                Segment(text = "Light", selected = false, modifier = Modifier.weight(1f))
-                Segment(text = "Dark", selected = false, modifier = Modifier.weight(1f))
-                Segment(text = "System", selected = true, modifier = Modifier.weight(1f))
-            }
-
-            HorizontalDivider(color = colors.outline)
-
-            SettingRow(
-                icon = Icons.Filled.AutoAwesome,
-                title = "Dynamic theme",
-                subtitle = "Takes colors from device wallpaper",
-                trailing = { StaticSwitch(checked = false) },
-            )
-
-            HorizontalDivider(color = colors.outline)
-
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "App theme",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "Lilac",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.m),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = Dimens.m),
-            ) {
-                ColorCircle(color = Color(0xFFC9B6F7), selected = true)
-                ColorCircle(color = Color(0xFFA8C7FA))
-                ColorCircle(color = Color(0xFFB7E4C7))
-                ColorCircle(color = Color(0xFFF6C99B))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                ThemeMode.entries.forEach { mode ->
+                    ChoiceChip(
+                        label = mode.label(),
+                        selected = settings.themeMode == mode,
+                        onClick = { update(settings.copy(themeMode = mode)) },
+                    )
+                }
             }
         }
-
-        Spacer(Modifier.height(Dimens.xl))
 
         SectionLabel("Feel")
 
         SeekerCard {
-            SettingRow(
-                icon = Icons.Filled.Gesture,
-                title = "Haptic feedback",
-                subtitle = "A light tick as you cross each slice",
-                trailing = { StaticSwitch(checked = true) },
+            Text("Haptic feedback", style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "A light tick as you cross each slice",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
             )
-
-            HorizontalDivider(color = colors.outline)
-
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Strength",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
-                Spacer(Modifier.weight(1f))
-                Segment(text = "Light", selected = false)
-                Spacer(Modifier.width(Dimens.s))
-                Segment(text = "Medium", selected = true)
-                Spacer(Modifier.width(Dimens.s))
-                Segment(text = "Strong", selected = false)
+            Spacer(Modifier.height(Dimens.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                HapticStrength.entries.forEach { strength ->
+                    ChoiceChip(
+                        label = strength.label(),
+                        selected = settings.haptic == strength,
+                        onClick = { update(settings.copy(haptic = strength)) },
+                    )
+                }
             }
 
-            HorizontalDivider(color = colors.outline)
+            Spacer(Modifier.height(Dimens.l))
 
-            SettingRow(
-                icon = Icons.Filled.Gesture,
-                title = "Flick to select",
-                subtitle = "Picks by direction, so overshooting still lands",
-                trailing = { StaticSwitch(checked = true) },
+            SeekerSlider(
+                title = "Hold delay",
+                valueText = "${settings.holdDelayMs} ms",
+                value = settings.holdDelayMs.toFloat(),
+                range = AppSettings.HOLD_RANGE.start.toFloat()..AppSettings.HOLD_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(settings.copy(holdDelayMs = it.toInt())) },
             )
 
-            HorizontalDivider(color = colors.outline)
-
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Hold delay",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "400 ms",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                )
-            }
-            FakeSlider(0.4f)
+            Text(
+                text = "How long a slice must be held before it fires on its own.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted.copy(alpha = 0.75f),
+            )
         }
 
-        Spacer(Modifier.height(Dimens.xl))
+        SectionLabel("Backup")
+
+        SeekerCard {
+            Text(
+                text = "Saves a file wherever you choose. Nothing leaves the device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+            )
+            Spacer(Modifier.height(Dimens.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                PillButton("Back up now") {
+                    exportLauncher.launch("seeker-backup.json")
+                }
+                PillButton("Restore") {
+                    importLauncher.launch(arrayOf("application/json", "text/plain"))
+                }
+            }
+            backupStatus?.let {
+                Spacer(Modifier.height(Dimens.s))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.accent,
+                )
+            }
+        }
 
         SectionLabel("Seeker")
 
         SeekerCard(padding = 0.dp) {
-            SettingRow(
-                icon = Icons.Filled.Backup,
-                title = "Backup & restore",
-                subtitle = "Daily, to your Downloads folder",
-                trailing = { Chevron() },
-            )
-            HorizontalDivider(color = colors.outline)
-            SettingRow(
-                icon = Icons.Filled.Info,
+            InfoRow(
                 title = "About",
-                subtitle = "Who makes it, privacy and permissions",
-                trailing = { Chevron() },
+                subtitle = "Version $version · MIT licence",
+                icon = Icons.Filled.Info,
+            )
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(start = 66.dp))
+            InfoRow(
+                title = "No network, no analytics",
+                subtitle = "Seeker never asks for internet access",
+                icon = Icons.Filled.Tune,
             )
         }
     }
 }
 
 @Composable
-private fun Segment(text: String, selected: Boolean, modifier: Modifier = Modifier) {
+private fun InfoRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: (() -> Unit)? = null,
+) {
     val colors = Seeker.colors
-    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = Dimens.l, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+    ) {
+        IconBubble(icon = icon, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = Seeker.colors
     Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) colors.accentDeep else colors.surfaceHigh, shape)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.accentDeep else colors.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
             color = if (selected) colors.text else colors.textMuted,
-            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun ColorCircle(color: Color, selected: Boolean = false) {
+private fun PillButton(label: String, onClick: () -> Unit) {
     val colors = Seeker.colors
     Box(
         modifier = Modifier
-            .size(34.dp)
             .clip(CircleShape)
-            .background(color)
-            .then(
-                if (selected) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier,
-            ),
-        contentAlignment = Alignment.Center,
+            .background(colors.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = colors.onAccentSoft,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.accent)
     }
 }
 
-@Composable
-private fun Chevron() {
-    Icon(
-        imageVector = Icons.Filled.ChevronRight,
-        contentDescription = null,
-        tint = Seeker.colors.textMuted,
-        modifier = Modifier.size(20.dp),
-    )
+private fun ThemeMode.label(): String = when (this) {
+    ThemeMode.LIGHT -> "Light"
+    ThemeMode.DARK -> "Dark"
+    ThemeMode.SYSTEM -> "System"
 }
 
-@Composable
-private fun StaticSwitch(checked: Boolean) {
-    val colors = Seeker.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.surfaceAccent,
-            checkedTrackColor = colors.accent,
-            uncheckedThumbColor = colors.text,
-            uncheckedTrackColor = colors.surfaceHigh,
-            uncheckedBorderColor = colors.outline,
-        ),
-    )
+private fun HapticStrength.label(): String = when (this) {
+    HapticStrength.LIGHT -> "Light"
+    HapticStrength.MEDIUM -> "Medium"
+    HapticStrength.STRONG -> "Strong"
 }
