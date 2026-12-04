@@ -11,6 +11,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
+import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionDispatcher
 import dev.seeker.core.action.DefaultPie
 
@@ -51,7 +52,14 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var hovered = -1
     private var engaged = false
 
-    private val slices = DefaultPie.slices
+    private val slices = mutableListOf<Action>().apply { addAll(DefaultPie.slices) }
+
+    fun setSlices(value: List<Action>) {
+        slices.clear()
+        slices.addAll(value.take(7))
+        fan?.slices = slices.toList()
+    }
+
     private val dispatcher by lazy { ActionDispatcher(service) }
 
     /** Hold on one slice for this long and it fires without lifting. */
@@ -102,7 +110,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (!runCatching { windowManager.addView(stripView, stripLayout) }.isSuccess) return
 
         val fanView = FanView(service, fanRadius().toFloat()).apply {
-            slices = this@EdgeOverlay.slices
+            slices = this@EdgeOverlay.slices.toList()
         }
         val fanLayout = baseParams(fanRadius() + dp(28f), fanRadius() * 2 + dp(44f)).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

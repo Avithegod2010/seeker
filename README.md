@@ -14,7 +14,7 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | 2 | Overlay spine: accessibility service, handle, gestures | done |
 | 3 | Pie engine: geometry, hit-testing, motion | done |
 | 4 | Action framework and core actions | done |
-| 5 | Slice picker | planned |
+| 5 | Slice picker | done |
 | 6 | Slices screen | planned |
 | 7 | Handle screen | planned |
 | 8 | Look: themes | planned |
