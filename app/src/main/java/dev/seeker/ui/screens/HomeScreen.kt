@@ -29,11 +29,21 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.seeker.core.AccessibilitySupport
 import dev.seeker.ui.components.IconBubble
 import dev.seeker.ui.components.PiePreview
 import dev.seeker.ui.components.ScreenScaffold
@@ -44,11 +54,30 @@ import dev.seeker.ui.theme.Seeker
 
 @Composable
 fun HomeScreen(onOpenSlices: () -> Unit = {}) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var enabled by remember { mutableStateOf(AccessibilitySupport.isEnabled(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                enabled = AccessibilitySupport.isEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     ScreenScaffold(
         title = "Seeker",
         subtitle = "Your controls, under your thumb",
     ) {
-        StatusCard()
+        StatusCard(
+            enabled = enabled,
+            onClick = {
+                if (!enabled) AccessibilitySupport.openSettings(context)
+            },
+        )
         Spacer(Modifier.height(Dimens.xl))
         PreviewCard()
         Spacer(Modifier.height(Dimens.l))
@@ -57,26 +86,30 @@ fun HomeScreen(onOpenSlices: () -> Unit = {}) {
 }
 
 @Composable
-private fun StatusCard() {
+private fun StatusCard(enabled: Boolean, onClick: () -> Unit) {
     val colors = Seeker.colors
-    SeekerCard(color = colors.surfaceAccent) {
+    SeekerCard(color = colors.surfaceAccent, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Seeker is off",
+                    text = if (enabled) "Seeker is on" else "Seeker is off",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.text,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "Accessibility access is off",
+                    text = if (enabled) {
+                        "Swipe in from the right edge"
+                    } else {
+                        "Tap to grant accessibility access"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.text.copy(alpha = 0.72f),
                 )
             }
             Spacer(Modifier.width(Dimens.m))
             Switch(
-                checked = false,
+                checked = enabled,
                 onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     uncheckedThumbColor = colors.text,
@@ -118,7 +151,7 @@ private fun PreviewCard() {
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.accentSoft,
-                contentColor = androidx.compose.ui.graphics.Color(0xFF241F2F),
+                contentColor = colors.onAccentSoft,
             ),
         ) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))

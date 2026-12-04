@@ -71,7 +71,7 @@ fun SlicesScreen() {
                 Text(
                     text = "Quick Settings",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF241F2F),
+                    color = colors.onAccentSoft,
                 )
             }
         }

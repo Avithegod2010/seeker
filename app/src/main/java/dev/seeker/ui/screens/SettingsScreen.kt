@@ -247,7 +247,7 @@ private fun ColorCircle(color: Color, selected: Boolean = false) {
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = Color(0xFF241F2F),
+                tint = colors.onAccentSoft,
                 modifier = Modifier.size(18.dp),
             )
         }

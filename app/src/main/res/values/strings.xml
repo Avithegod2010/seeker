@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Seeker</string>
+    <string name="accessibility_label">Seeker</string>
+    <string name="accessibility_description">Draws the edge handle and the slice fan, and performs the actions you pick from it. Seeker never reads screen content.</string>
 </resources>

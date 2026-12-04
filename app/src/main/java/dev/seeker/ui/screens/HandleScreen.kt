@@ -244,7 +244,7 @@ private fun ColorChip(
     withLock: Boolean = false,
 ) {
     val colors = Seeker.colors
-    val foreground = if (selected) Color(0xFF241F2F) else colors.textMuted
+    val foreground = if (selected) colors.onAccentSoft else colors.textMuted
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))

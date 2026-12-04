@@ -78,7 +78,7 @@ fun LookScreen() {
                 Text(
                     text = "Home",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF241F2F),
+                    color = colors.onAccentSoft,
                 )
             }
         }
@@ -255,7 +255,7 @@ private fun ThemeCard(
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
-                        tint = Color(0xFF241F2F),
+                        tint = colors.onAccentSoft,
                         modifier = Modifier.size(14.dp),
                     )
                 }

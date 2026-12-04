@@ -149,7 +149,7 @@ private fun SeekerBottomBar(
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "Practice",
-                tint = Color(0xFF241F2F),
+                tint = colors.onAccentSoft,
                 modifier = Modifier.size(24.dp),
             )
         }
