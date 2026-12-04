@@ -5,9 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -48,16 +50,46 @@ class EdgeSurface(
     private val cancelFallback = Runnable { finish() }
 
     /* -----------------------------------------------------------------------------------------
+     * System gesture exclusion
+     *
+     * Android's back gesture runs as an input monitor and sees the raw touch before window
+     * dispatch, so consuming the event is not enough: swiping our handle would also navigate
+     * back. Declaring an exclusion over the handle tells the system to leave that strip alone.
+     * --------------------------------------------------------------------------------------- */
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateGestureExclusion()
+    }
+
+    private fun updateGestureExclusion() {
+        if (width == 0 || height == 0) return
+        if (expanded) {
+            systemGestureExclusionRects = emptyList()
+            return
+        }
+        // The platform only honours 200 dp of exclusion per edge, and clamps whatever
+        // exceeds it from one end. Submit an exactly 200 dp band centred on the handle
+        // so nothing is silently dropped.
+        val maxHeight = (200f * resources.displayMetrics.density).toInt()
+        val excluded = minOf(height, maxHeight)
+        val top = (height - excluded) / 2
+        systemGestureExclusionRects = listOf(Rect(0, top, width, top + excluded))
+    }
+
+    /* -----------------------------------------------------------------------------------------
      * Touch
      * --------------------------------------------------------------------------------------- */
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        Log.d(TAG, "touch ${event.actionMasked} at ${event.x.toInt()},${event.y.toInt()} size ${width}x$height")
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(cancelFallback)
                 hovered = -1
                 if (!expanded) {
                     expanded = true
+                    updateGestureExclusion()
                     onExpand(true)
                 }
                 invalidate()
@@ -110,6 +142,7 @@ class EdgeSurface(
         expanded = false
         hovered = -1
         invalidate()
+        updateGestureExclusion()
         onExpand(false)
     }
 
@@ -186,6 +219,7 @@ class EdgeSurface(
     }
 
     private companion object {
+        const val TAG = "SeekerEdge"
         val IdleSlice = Color.rgb(0x26, 0x23, 0x2E)
         val SelectedSlice = Color.rgb(0xC9, 0xB6, 0xF7)
         val Hub = Color.rgb(0x11, 0x10, 0x1A)
