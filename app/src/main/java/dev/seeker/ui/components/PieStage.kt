@@ -33,7 +33,7 @@ fun PieStage(
     look: LookConfig,
     modifier: Modifier = Modifier,
     height: Dp = 240.dp,
-    inset: Dp = 26.dp,
+    insetFraction: Float = 0.46f,
     hoverIndex: Int? = null,
     radiusFraction: Float = 0.52f,
     surface: Color = Color(0xFF08070C),
@@ -54,8 +54,9 @@ fun PieStage(
         val radiusPx = with(density) {
             minOf(maxWidth.toPx() * radiusFraction, maxHeight.toPx() * 0.46f)
         }
-        val insetPx = with(density) { inset.toPx() }
         val style = look.toStyle(radiusPx, density.density)
+        // Keep the whole hub inside the card: inset by its own radius, not a guess.
+        val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 10.dp.toPx() }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),

@@ -7,7 +7,8 @@ enum class HapticStrength { LIGHT, MEDIUM, STRONG }
 /** App-wide behaviour, separate from how the pie looks. */
 data class AppSettings(
     val enabled: Boolean = true,
-    val pauseInGames: Boolean = false,
+    /** Packages in which the handle hides itself. */
+    val pausedPackages: Set<String> = emptySet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val haptic: HapticStrength = HapticStrength.MEDIUM,

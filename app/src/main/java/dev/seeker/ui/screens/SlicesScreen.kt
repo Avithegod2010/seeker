@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -92,7 +93,9 @@ fun SlicesScreen() {
         title = "Slices",
         subtitle = "Up to 7, top to bottom",
     ) {
-        PieStage(actions = actions, look = look)
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        val stageHeight = (screenHeight * 0.26f).coerceIn(150.dp, 250.dp)
+        PieStage(actions = actions, look = look, height = stageHeight)
 
         Spacer(Modifier.height(Dimens.xl))
 
@@ -173,7 +176,7 @@ fun SlicesScreen() {
  * The real renderer, inset slightly so the hub is not clipped by the card.
  */
 @Composable
-private fun PieStage(actions: List<Action>, look: LookConfig) {
+private fun PieStage(actions: List<Action>, look: LookConfig, height: androidx.compose.ui.unit.Dp = 268.dp) {
     val colors = Seeker.colors
     val density = LocalDensity.current
     val shape = RoundedCornerShape(Radii.hero)
@@ -181,14 +184,14 @@ private fun PieStage(actions: List<Action>, look: LookConfig) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(268.dp)
+            .height(height)
             .clip(shape)
             .background(Color(0xFF08070C))
             .border(1.dp, colors.outline, shape),
     ) {
         val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
-        val insetPx = with(density) { 30.dp.toPx() }
         val style = look.toStyle(radiusPx, density.density)
+        val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 10.dp.toPx() }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),

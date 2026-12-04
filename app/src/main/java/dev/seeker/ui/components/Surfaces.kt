@@ -72,7 +72,7 @@ fun ScreenScaffold(
         )
         Spacer(Modifier.height(22.dp))
         content()
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }
 

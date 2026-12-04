@@ -49,13 +49,18 @@ class SeekerAccessibilityService : AccessibilityService() {
         scope.launch {
             SettingsStore(applicationContext).settings.collect { settings ->
                 created.setPaused(!settings.enabled)
+                created.setPausedPackages(settings.pausedPackages)
                 created.setHoldDelay(settings.holdDelayMs)
                 created.setHaptic(settings.haptic)
             }
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event.packageName?.toString()?.let { overlay?.onForegroundChanged(it) }
+        }
+    }
 
     override fun onInterrupt() = Unit
 

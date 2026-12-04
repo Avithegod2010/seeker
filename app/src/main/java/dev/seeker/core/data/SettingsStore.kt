@@ -22,7 +22,8 @@ class SettingsStore(private val context: Context) {
             val defaults = AppSettings()
             AppSettings(
                 enabled = prefs[Enabled] ?: defaults.enabled,
-                pauseInGames = prefs[PauseGames] ?: defaults.pauseInGames,
+                pausedPackages = prefs[PausedApps]?.split('\u001F')?.filter { it.isNotBlank() }?.toSet()
+                    ?: defaults.pausedPackages,
                 themeMode = prefs[ThemeModeKey]?.let {
                     runCatching { ThemeMode.valueOf(it) }.getOrNull()
                 } ?: defaults.themeMode,
@@ -37,7 +38,7 @@ class SettingsStore(private val context: Context) {
     suspend fun save(settings: AppSettings) {
         context.seekerDataStore.edit { prefs ->
             prefs[Enabled] = settings.enabled
-            prefs[PauseGames] = settings.pauseInGames
+            prefs[PausedApps] = settings.pausedPackages.joinToString("\u001F")
             prefs[ThemeModeKey] = settings.themeMode.name
             prefs[Dynamic] = settings.dynamicColor
             prefs[Haptic] = settings.haptic.name
@@ -53,7 +54,7 @@ class SettingsStore(private val context: Context) {
 
     private companion object {
         val Enabled = booleanPreferencesKey("app_enabled")
-        val PauseGames = booleanPreferencesKey("pause_in_games")
+        val PausedApps = stringPreferencesKey("paused_packages")
         val ThemeModeKey = stringPreferencesKey("theme_mode")
         val Dynamic = booleanPreferencesKey("dynamic_color")
         val Haptic = stringPreferencesKey("haptic_strength")

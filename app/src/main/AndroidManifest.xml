@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Launcher apps are visible to us so a game can be recognised by its
+         category; no package names are read, no usage data is requested. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- Needed only for the brightness slices; granted through the system's
          "Modify system settings" screen, never requested silently. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />

@@ -34,12 +34,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,46 +142,21 @@ fun HomeScreen(
 
         if (missing.isNotEmpty()) {
             Spacer(Modifier.height(Dimens.m))
-            SeekerCard(padding = 0.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = Dimens.l, end = Dimens.l, top = Dimens.l, bottom = Dimens.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Finish setup",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.text,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "${missing.size} left",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.textMuted,
-                    )
-                }
-                missing.forEachIndexed { index, item ->
-                    SetupRow(item)
-                    if (index != missing.lastIndex) {
-                        Box(
-                            Modifier
-                                .padding(start = 66.dp)
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(colors.outline),
-                        )
-                    }
-                }
-            }
+            SetupCard(
+                items = missing,
+                critical = !accessibility,
+            )
         }
 
-        Spacer(Modifier.height(Dimens.xl))
+        Spacer(Modifier.height(Dimens.l))
+
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        val stageHeight = (screenHeight * 0.22f).coerceIn(130.dp, 220.dp)
 
         PieStage(
             actions = actions,
             look = look,
-            height = 300.dp,
+            height = stageHeight,
             hoverIndex = actions.size / 2,
         ) {
             Button(
@@ -287,6 +264,61 @@ private fun StatusCard(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private fun SetupCard(items: List<SetupItem>, critical: Boolean) {
+    val colors = Seeker.colors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val showRows = critical || expanded
+
+    SeekerCard(padding = 0.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !critical) { expanded = !expanded }
+                .padding(horizontal = Dimens.l, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Finish setup",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = if (critical) {
+                        "Accessibility is required"
+                    } else {
+                        "${items.size} optional · tap to see"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted,
+                )
+            }
+            if (!critical) {
+                Text(
+                    text = if (expanded) "Hide" else "Show",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.accent,
+                )
+            }
+        }
+
+        if (showRows) {
+            items.forEachIndexed { index, item ->
+                Box(
+                    Modifier
+                        .padding(start = 66.dp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.outline),
+                )
+                SetupRow(item)
+            }
+        }
+    }
+}
+
+@Composable
 private fun SetupRow(item: SetupItem) {
     val colors = Seeker.colors
     Row(
@@ -349,19 +381,23 @@ private fun FeatureTile(
     onClick: () -> Unit,
 ) {
     val colors = Seeker.colors
-    SeekerCard(modifier = modifier, padding = Dimens.l, onClick = onClick) {
-        IconBubble(icon = icon)
-        Spacer(Modifier.height(Dimens.m))
+    SeekerCard(modifier = modifier, padding = 12.dp, onClick = onClick) {
+        IconBubble(icon = icon, size = 32.dp, iconSize = 17.dp)
+        Spacer(Modifier.height(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

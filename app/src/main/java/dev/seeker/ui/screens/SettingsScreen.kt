@@ -42,6 +42,7 @@ import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
 import dev.seeker.ui.components.SeekerSlider
 import dev.seeker.ui.components.SectionLabel
+import dev.seeker.ui.sheets.AppPauseSheet
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
@@ -62,6 +63,7 @@ fun SettingsScreen() {
     val colors = Seeker.colors
 
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var pauseSheet by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -171,6 +173,42 @@ fun SettingsScreen() {
                     )
                 }
             }
+
+            Spacer(Modifier.height(Dimens.m))
+
+            ToggleRow(
+                title = "Dynamic colour",
+                subtitle = "Takes the accent from your wallpaper",
+                checked = settings.dynamicColor,
+                onToggle = { update(settings.copy(dynamicColor = it)) },
+            )
+        }
+
+        SectionLabel("Where Seeker works")
+
+        SeekerCard(padding = 0.dp) {
+            InfoRow(
+                title = "Pause in these apps",
+                subtitle = if (settings.pausedPackages.isEmpty()) {
+                    "The handle shows everywhere"
+                } else {
+                    "${settings.pausedPackages.size} chosen · the handle hides there"
+                },
+                icon = Icons.Filled.GridView,
+                onClick = { pauseSheet = true },
+            )
+            Box(
+                Modifier
+                    .padding(horizontal = Dimens.l, vertical = Dimens.m)
+                    .fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Pick the apps where a handle gets in the way — games, video, " +
+                        "anything full screen.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted.copy(alpha = 0.75f),
+                )
+            }
         }
 
         SectionLabel("Feel")
@@ -254,11 +292,18 @@ fun SettingsScreen() {
             )
         }
     }
+
+    if (pauseSheet) {
+        AppPauseSheet(
+            selected = settings.pausedPackages,
+            onChange = { next -> update(settings.copy(pausedPackages = next)) },
+            onDismiss = { pauseSheet = false },
+        )
+    }
 }
 
 @Composable
-private fun InfoRow(
-    title: String,
+private fun InfoRow(    title: String,
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: (() -> Unit)? = null,
@@ -317,8 +362,46 @@ private fun PillButton(label: String, onClick: () -> Unit) {
     }
 }
 
-private fun ThemeMode.label(): String = when (this) {
-    ThemeMode.LIGHT -> "Light"
+@Composable
+private fun ToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val colors = Seeker.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+            )
+        }
+        Spacer(Modifier.size(Dimens.m))
+        Switch(
+            checked = checked,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.surfaceAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.outline,
+            ),
+        )
+    }
+}
+
+private fun ThemeMode.label(): String = when (this) {    ThemeMode.LIGHT -> "Light"
     ThemeMode.DARK -> "Dark"
     ThemeMode.SYSTEM -> "System"
 }

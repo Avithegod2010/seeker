@@ -100,7 +100,7 @@ object BackupManager {
 
     private fun AppSettings.toJson(): JSONObject = JSONObject().apply {
         put("enabled", enabled)
-        put("pauseInGames", pauseInGames)
+        put("pausedPackages", JSONArray(pausedPackages.toList()))
         put("themeMode", themeMode.name)
         put("dynamicColor", dynamicColor)
         put("haptic", haptic.name)
@@ -146,7 +146,9 @@ object BackupManager {
         val defaults = AppSettings()
         return AppSettings(
             enabled = optBoolean("enabled", defaults.enabled),
-            pauseInGames = optBoolean("pauseInGames", defaults.pauseInGames),
+            pausedPackages = optJSONArray("pausedPackages")?.let { array ->
+                (0 until array.length()).mapNotNull { array.optString(it) }.toSet()
+            } ?: defaults.pausedPackages,
             themeMode = optString("themeMode")
                 .let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.themeMode,
             dynamicColor = optBoolean("dynamicColor", defaults.dynamicColor),

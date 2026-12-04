@@ -79,6 +79,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var hovered = -1
     private var engaged = false
     private var paused = false
+    private var pausedPackages: Set<String> = emptySet()
+    private var foreground: String? = null
     private var hapticStrength = HapticStrength.MEDIUM
 
     private val dispatcher by lazy { ActionDispatcher(service) }
@@ -97,7 +99,26 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     fun setPaused(value: Boolean) {
         if (paused == value) return
         paused = value
-        if (paused) detach() else attach()
+        applyVisibility()
+    }
+
+    /** Hides the handle in the apps the user chose. */
+    fun setPausedPackages(packages: Set<String>) {
+        if (pausedPackages == packages) return
+        pausedPackages = packages
+        applyVisibility()
+    }
+
+    fun onForegroundChanged(packageName: String) {
+        if (foreground == packageName) return
+        foreground = packageName
+        applyVisibility()
+    }
+
+    private fun applyVisibility() {
+        val hide = paused || (foreground != null && foreground in pausedPackages)
+        if (hide && attached) detach()
+        if (!hide && !attached) attach()
     }
 
     fun setHoldDelay(milliseconds: Int) {

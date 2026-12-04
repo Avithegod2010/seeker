@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +71,8 @@ fun LookScreen() {    val context = LocalContext.current
         title = "Look",
         subtitle = "Pick a theme, then fine-tune it",
     ) {
-        PreviewStage(look)
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        PreviewStage(look, (screenHeight * 0.26f).coerceIn(140.dp, 240.dp))
 
         Spacer(Modifier.height(Dimens.xl))
 
@@ -219,7 +221,7 @@ fun LookScreen() {    val context = LocalContext.current
 }
 
 @Composable
-private fun PreviewStage(look: LookConfig) {
+private fun PreviewStage(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
     val colors = Seeker.colors
     val density = LocalDensity.current
     val shape = RoundedCornerShape(Radii.hero)
@@ -227,14 +229,14 @@ private fun PreviewStage(look: LookConfig) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(240.dp)
+            .height(height)
             .clip(shape)
             .background(Color(0xFF08070C))
             .border(1.dp, colors.outline, shape),
     ) {
         val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
-        val insetPx = with(density) { 26.dp.toPx() }
         val style = look.toStyle(radiusPx, density.density)
+        val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 10.dp.toPx() }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),

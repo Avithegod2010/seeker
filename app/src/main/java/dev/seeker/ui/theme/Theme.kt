@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -185,9 +188,11 @@ object Seeker {
 @Composable
 fun SeekerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) SeekerDark else SeekerLight
+    val base = if (darkTheme) SeekerDark else SeekerLight
+    val colors = if (dynamicColor) dynamicVariant(base, darkTheme) else base
 
     val scheme = if (darkTheme) {
         darkColorScheme(
@@ -230,3 +235,34 @@ fun SeekerTheme(
         )
     }
 }
+
+/**
+ * Wallpaper colour, applied to the accent family only. The surfaces stay ours:
+ * a full Material scheme would replace the whole design rather than tint it.
+ */
+@Composable
+private fun dynamicVariant(base: SeekerColors, darkTheme: Boolean): SeekerColors {
+    val context = LocalContext.current
+    val scheme = if (darkTheme) {
+        dynamicDarkColorScheme(context)
+    } else {
+        dynamicLightColorScheme(context)
+    }
+
+    val accent = scheme.primary
+    val deep = mix(accent, if (darkTheme) Color.Black else Color.White, if (darkTheme) 0.55f else 0.72f)
+
+    return base.copy(
+        accent = accent,
+        accentDeep = deep,
+        accentSoft = scheme.primaryContainer,
+        onAccentSoft = scheme.onPrimaryContainer,
+    )
+}
+
+private fun mix(from: Color, to: Color, amount: Float): Color = Color(
+    red = from.red + (to.red - from.red) * amount,
+    green = from.green + (to.green - from.green) * amount,
+    blue = from.blue + (to.blue - from.blue) * amount,
+    alpha = 1f,
+)

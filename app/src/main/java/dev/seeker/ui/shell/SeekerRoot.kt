@@ -83,7 +83,7 @@ fun SeekerRoot() {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
-    SeekerTheme(darkTheme = darkTheme) {
+    SeekerTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
         var selected by rememberSaveable { mutableIntStateOf(0) }
         val colors = Seeker.colors
         val startPractice: () -> Unit = {
