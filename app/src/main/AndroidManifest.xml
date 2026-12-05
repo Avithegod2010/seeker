@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Normal permission: lets the hub show the next alarm clock. -->
     <uses-permission android:name="android.permission.SET_ALARM" />
+    <!-- Normal permission: distinct tactile patterns for press, hover, open and fire. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Offered on the Home screen, never required. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

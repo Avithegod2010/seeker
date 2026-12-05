@@ -109,6 +109,14 @@ class FanView(
             invalidate()
         }
 
+    /** Short label for the current layer, e.g. "Apps ›" or "All apps 2/5". */
+    var layerLabel: String = ""
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var side: HandleSide = HandleSide.RIGHT
         set(value) {
             if (field == value) return
@@ -205,6 +213,7 @@ class FanView(
                 ringDepth = 0
                 ringSlices = emptyList()
                 ringAnchor = -1
+                layerLabel = ""
                 clearHover()
                 openAnimator.interpolator = AccelerateInterpolator(1.6f)
             }
@@ -576,10 +585,19 @@ class FanView(
         if (ringDepth == 1 && ringSlices.isNotEmpty()) {
             val glyph = AppIcons.glyph("arrow_back") ?: return
             val size = style.iconPx * 0.74f
+            val labelX = hubX - sign * innerBase * 0.46f
             iconPaint.textSize = size
             iconPaint.color = palette.hubText
             iconPaint.alpha = alpha
-            canvas.drawText(glyph, hubX - sign * innerBase * 0.46f, cy + size * 0.36f, iconPaint)
+            canvas.drawText(glyph, labelX, cy - dp(6f), iconPaint)
+
+            if (layerLabel.isNotBlank()) {
+                datePaint.color = palette.hubTextMuted
+                datePaint.textSize = dp(9.5f) * hubTextScale
+                datePaint.alpha = (alpha * 0.85f).roundToInt()
+                val label = fit(layerLabel, datePaint, innerBase * 1.02f)
+                canvas.drawText(label, labelX, cy + dp(11f) * hubTextScale, datePaint)
+            }
             return
         }
 
@@ -653,6 +671,16 @@ class FanView(
     private fun innerRadius(): Float = style.radiusPx * style.holeRatio
 
     private fun childOuterRadius(): Float = style.radiusPx * childRadiusScale
+
+    /**
+     * The lowest slice the finger can actually reach. The fan starts at 62° but
+     * the handle is on a screen edge, so angles under 90° fall off screen. A
+     * seven-slice page would otherwise have an unreachable first child.
+     */
+    fun firstVisibleIndex(count: Int): Int {
+        val per = style.sweepDeg / count.coerceAtLeast(1)
+        return ((90f - fanStart) / per).toInt().coerceIn(0, count - 1)
+    }
 
     /** The hub is the back control at depth 1 and inert at depth 0. */
     fun inHub(dx: Float, dy: Float): Boolean =

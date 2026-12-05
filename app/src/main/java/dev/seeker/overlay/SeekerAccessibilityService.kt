@@ -51,6 +51,7 @@ class SeekerAccessibilityService : AccessibilityService() {
                 created.setPausedPackages(settings.pausedPackages)
                 created.setHoldDelay(settings.holdDelayMs)
                 created.setHaptic(settings.haptic)
+                created.setVibration(settings.vibration)
             }
         }
     }

@@ -165,6 +165,27 @@ Device evidence: with Monolith selected and the handle on the left, the hub drew
 `67% / Battery`, `Alone / Alan Walker` for the playing track, and `03:30 / Alarm`
 for the phone's next alarm. Switching back to Clock restored the time and date.
 
+## Additional — Paged All apps + full haptics · implemented 2026-12-06
+
+Requested after the Sensu reference: "hold at the start of the app button, keep
+swiping to the end, then past the end it goes to the next layer of all apps."
+
+Implementation: the Apps ring keeps an `activeRing` plus `allAppsPage` (-1 =
+chosen children, 0+ = an all-apps page). Holding the last child for 420 ms opens
+all launchable apps, seven per page, with "All apps n/m" in the hub; holding the
+first child walks back one layer at a time, and a hub dwell does the same. A
+`pageArmed` latch stops one long hold from flipping through every page. The
+package list comes from the manifest's existing launcher `queries`, so no new
+permission is needed. `Haptics.kt` centralises every tactile cue: PRESS, HOVER,
+RING, FIRE, PAGE and CANCEL, each a distinct waveform scaled by Light/Medium/
+Strong, with a VIBRATE permission and a view-feedback fallback. Settings gained a
+vibration master switch; the value is stored and backed up.
+
+Acceptance to verify: dwell on the last chosen app → "All apps 1/n"; launch an
+app from a later page; dwell on the first → previous page, then "Apps ›", then
+parent. Haptics: permission granted, no crash, distinct logcat events, and the
+master switch survives restart.
+
 ## Step 4 — Per-slice icon picker
 
 Searchable Material Symbols grid, per-slice override persisted. The bundled font is

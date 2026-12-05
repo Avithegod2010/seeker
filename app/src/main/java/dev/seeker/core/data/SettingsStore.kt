@@ -31,6 +31,7 @@ class SettingsStore(private val context: Context) {
                 haptic = prefs[Haptic]?.let {
                     runCatching { HapticStrength.valueOf(it) }.getOrNull()
                 } ?: defaults.haptic,
+                vibration = prefs[Vibration] ?: defaults.vibration,
                 holdDelayMs = prefs[HoldMs] ?: defaults.holdDelayMs,
             )
         }
@@ -42,6 +43,7 @@ class SettingsStore(private val context: Context) {
             prefs[ThemeModeKey] = settings.themeMode.name
             prefs[Dynamic] = settings.dynamicColor
             prefs[Haptic] = settings.haptic.name
+            prefs[Vibration] = settings.vibration
             prefs[HoldMs] = settings.holdDelayMs
         }
     }
@@ -58,6 +60,7 @@ class SettingsStore(private val context: Context) {
         val ThemeModeKey = stringPreferencesKey("theme_mode")
         val Dynamic = booleanPreferencesKey("dynamic_color")
         val Haptic = stringPreferencesKey("haptic_strength")
+        val Vibration = booleanPreferencesKey("vibration")
         val HoldMs = intPreferencesKey("hold_delay")
     }
 }

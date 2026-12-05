@@ -122,6 +122,7 @@ object BackupManager {
         put("themeMode", themeMode.name)
         put("dynamicColor", dynamicColor)
         put("haptic", haptic.name)
+        put("vibration", vibration)
         put("holdDelayMs", holdDelayMs)
     }
 
@@ -179,6 +180,7 @@ object BackupManager {
             haptic = optString("haptic")
                 .let { runCatching { dev.seeker.core.model.HapticStrength.valueOf(it) }.getOrNull() }
                 ?: defaults.haptic,
+            vibration = optBoolean("vibration", defaults.vibration),
             holdDelayMs = optInt("holdDelayMs", defaults.holdDelayMs),
         )
     }

@@ -12,6 +12,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val haptic: HapticStrength = HapticStrength.MEDIUM,
+    /** Master switch for all tactile feedback, including the Vibrator patterns. */
+    val vibration: Boolean = true,
     val holdDelayMs: Int = 500,
 ) {
     companion object {

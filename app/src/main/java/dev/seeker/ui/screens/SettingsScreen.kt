@@ -214,14 +214,19 @@ fun SettingsScreen() {
         SectionLabel("Feel")
 
         SeekerCard {
-            Text("Haptic feedback", style = MaterialTheme.typography.titleMedium, color = colors.text)
-            Spacer(Modifier.height(2.dp))
+            ToggleRow(
+                title = "Vibration",
+                subtitle = "Tap on open, a double tap on fire, a triple tap on a new page",
+                checked = settings.vibration,
+                onToggle = { update(settings.copy(vibration = it)) },
+            )
+            Spacer(Modifier.height(Dimens.m))
             Text(
-                text = "A light tick as you cross each slice",
+                text = "Strength",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textMuted,
             )
-            Spacer(Modifier.height(Dimens.m))
+            Spacer(Modifier.height(Dimens.s))
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
                 HapticStrength.entries.forEach { strength ->
                     ChoiceChip(

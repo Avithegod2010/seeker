@@ -12,6 +12,10 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Rings.** A slice can open a second fan instead of running an action. Apps, Actions, Now playing and Current app are built in, and you can build your own group. The child fan opens inside the parent at 62% of its radius, the parent dims to 35%, the hub becomes a back control, and resting in the hub for a moment brings the parent back. Five children per ring, one level deep.
 
+**All apps.** The Apps ring continues past its chosen children: hold at the end of the list and the fan becomes a paged view of every launchable app, seven per page. Hold at the first app to walk back a page, then to the chosen apps, then to the parent. The hub names the layer, and a launch from any page behaves like any other slice.
+
+**Haptics.** Press, slice crossing, ring open, action fire, page change and cancel each have their own vibration rhythm, scaled by Light / Medium / Strength and switchable off. Devices without a vibrator fall back to the system's view feedback rather than pretending.
+
 **30 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications, media-session play/pause, next and previous, and force stop, app info and notification settings for the app in front. Each declares what it needs, so anything unavailable says so instead of failing silently.
 
 **Hold to fire.** Rest a slice for the configured delay and it runs without lifting.
@@ -34,7 +38,7 @@ One permission draws and acts: the accessibility service hosts the overlay, perf
 
 ## Status
 
-The ten original parts are complete, and the follow-up roadmap's first three steps — rings, their built-in groups, and the richer hub — are done.
+The ten original parts are complete, and the follow-up roadmap's first three steps — rings, their built-in groups, and the richer hub — are done, along with paged all-apps continuation and a full haptic event set.
 
 | Part | Scope | State |
 | --- | --- | --- |
@@ -51,6 +55,7 @@ The ten original parts are complete, and the follow-up roadmap's first three ste
 | 11 | Rings: nested fan, groups, editor | done |
 | 12 | Built-in rings: Apps, Actions, Now playing, Current app | done |
 | 13 | Look: six themes, surface/motion controls, hub content | done |
+| 14 | Paged all-apps continuation and haptic event set | done |
 
 ## Requirements
 
