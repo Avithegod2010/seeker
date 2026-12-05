@@ -262,6 +262,26 @@ reference cards. Device evidence: hovering Home on the right handle showed
 `Home` above the lit slice; with no hover no chip is drawn. The Home, Look and
 theme-card previews show the chip at rest.
 
+## Reference follow-up — mixed ring children · done, verified 2026-12-06
+
+The recording's Apps ring holds `Play or pause`, `Auto-rotate`, Camera, Brave
+and `All apps` — actions and apps in one fan. REA evidence: `inspect_artifact`
+`ev_ea46b12488b2bc18f6428bf9fad3b829f1119d68bf6190a401c834d2dc119863`.
+
+`RingChildren` adds canonical tokens `action:<id>`, `app:<package>` and
+`all_apps`, with bare legacy tokens still resolving by ring kind. `resolveChildren`
+builds a mixed child list; an `All apps` child enters the paged all-apps layer
+while held. The ring editor's picker now offers buttons, apps and the layer in
+one searchable list, and the add row reads "Add button, app or layer". A lift in
+the first 700 ms after a layer change cannot fire the child that landed under
+the finger, and firing an action child no longer buzzes twice.
+
+Device evidence: added `all_apps` and `Play or pause` to the built-in Apps ring
+alongside its three apps — the editor showed 5 of 5 with both new rows; holding
+the `All apps` child showed `All apps 1/66` and no launch; releasing on the
+play/pause child produced exactly one FIRE event. Restored rotation and font
+settings afterwards.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

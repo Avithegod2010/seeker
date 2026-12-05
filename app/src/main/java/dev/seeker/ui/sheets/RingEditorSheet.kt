@@ -60,6 +60,7 @@ import dev.seeker.core.Setup
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.model.RingChildren
 import dev.seeker.core.model.RingDef
 import dev.seeker.core.model.RingKind
 import dev.seeker.overlay.MediaSessions
@@ -250,20 +251,30 @@ fun RingEditorSheet(
                                 onDraggingChanged = { dragging = it },
                                 onReorder = { commit(draft.copy(children = it)) },
                             ) { index, child, isDragging ->
-                                val action = if (draft.kind != RingKind.APPS) {
-                                    ActionRegistry.find(child)
+                                val canonical = RingChildren.canonical(child, draft.kind)
+                                val allApps = canonical == RingChildren.ALL_APPS
+                                val app = if (RingChildren.isApp(canonical)) {
+                                    appById[RingChildren.id(canonical)]
                                 } else {
                                     null
                                 }
-                                val app = if (draft.kind == RingKind.APPS) {
-                                    appById[child]
+                                val action = if (RingChildren.isAction(canonical)) {
+                                    ActionRegistry.find(RingChildren.id(canonical))
                                 } else {
                                     null
                                 }
 
                                 ChildRow(
-                                    label = action?.label ?: app?.label ?: child,
-                                    hint = action?.hint,
+                                    label = if (allApps) {
+                                        "All apps"
+                                    } else {
+                                        action?.label ?: app?.label ?: child
+                                    },
+                                    hint = if (allApps) {
+                                        "Opens your app drawer"
+                                    } else {
+                                        action?.hint
+                                    },
                                     icon = action?.icon ?: "apps",
                                     app = app,
                                     dragging = isDragging,
@@ -291,7 +302,7 @@ fun RingEditorSheet(
                     if (editable) {
                         Spacer(Modifier.height(Dimens.m))
                         AddChildRow(
-                            text = if (draft.kind == RingKind.APPS) "Add app" else "Add button",
+                            text = "Add button, app or layer",
                             enabled = !full,
                             onClick = {
                                 picking = true
@@ -542,16 +553,44 @@ private fun ColumnScope.RingChildPicker(
     val chosen = ring.children.toSet()
 
     val candidates: List<PickerCandidate> = remember(ring.kind, apps, chosen, query) {
-        if (ring.kind == RingKind.APPS) {
-            apps.filter { it.packageName !in chosen }
-                .filter { matches(query, it.label, it.packageName) }
-                .map { PickerCandidate(id = it.packageName, label = it.label, hint = null, icon = "apps", app = it) }
+        val used = ring.children.map { RingChildren.canonical(it, ring.kind) }.toSet()
+        val buttons = ActionRegistry.all
+            .filter { RingChildren.action(it.id) !in used }
+            .filter { matches(query, it.label, it.hint) }
+            .map {
+                PickerCandidate(
+                    id = RingChildren.action(it.id),
+                    label = it.label,
+                    hint = it.hint,
+                    icon = it.icon,
+                    action = it,
+                )
+            }
+        val installed = apps
+            .filter { RingChildren.app(it.packageName) !in used }
+            .filter { matches(query, it.label, it.packageName) }
+            .map {
+                PickerCandidate(
+                    id = RingChildren.app(it.packageName),
+                    label = it.label,
+                    hint = null,
+                    icon = "apps",
+                    app = it,
+                )
+            }
+        val layer = if (RingChildren.ALL_APPS !in used && matches(query, "All apps", "app drawer")) {
+            listOf(
+                PickerCandidate(
+                    id = RingChildren.ALL_APPS,
+                    label = "All apps",
+                    hint = "Opens your app drawer",
+                    icon = "apps",
+                ),
+            )
         } else {
-            ActionRegistry.all
-                .filter { it.id !in chosen }
-                .filter { matches(query, it.label, it.hint) }
-                .map { PickerCandidate(id = it.id, label = it.label, hint = it.hint, icon = it.icon, action = it) }
+            emptyList()
         }
+        buttons + layer + installed
     }
 
     Row(
@@ -592,7 +631,7 @@ private fun ColumnScope.RingChildPicker(
     SearchField(
         query = query,
         onQueryChange = onQueryChange,
-        placeholder = if (ring.kind == RingKind.APPS) "Search apps" else "Search actions",
+        placeholder = "Search buttons, apps or layers",
         modifier = Modifier.padding(horizontal = Dimens.xl),
     )
 

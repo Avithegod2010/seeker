@@ -48,6 +48,31 @@ data class RingDef(
 /** The hard cap from the design: five buttons per ring, one level deep. */
 const val MAX_RING_CHILDREN = 5
 
+/**
+ * A ring child can be an action, an app or the All apps layer. The old bare
+ * tokens (action id for Actions rings, package for Apps rings) still resolve,
+ * so existing rings keep working after this change.
+ */
+object RingChildren {
+    const val ALL_APPS = "all_apps"
+    private const val APP = "app:"
+    private const val ACTION = "action:"
+
+    fun app(packageName: String): String = APP + packageName
+    fun action(actionId: String): String = ACTION + actionId
+    fun isApp(token: String): Boolean = token.startsWith(APP)
+    fun isAction(token: String): Boolean = token.startsWith(ACTION)
+    fun id(token: String): String = token.substringAfter(':')
+
+    /** Normalises a child to its canonical token for duplicate checks. */
+    fun canonical(token: String, kind: RingKind): String = when {
+        token == ALL_APPS -> ALL_APPS
+        isApp(token) || isAction(token) -> token
+        kind == RingKind.APPS -> app(token)
+        else -> action(token)
+    }
+}
+
 /** One-line description used by the pie list and the picker, kept in one place. */
 fun RingDef.describe(): String = when (kind) {
     RingKind.APPS -> "Apps ring · ${children.size} of $MAX_RING_CHILDREN"

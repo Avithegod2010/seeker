@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -25,6 +26,7 @@ import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.PieEntry
 import dev.seeker.core.model.PieStyle
+import dev.seeker.core.model.RingChildren
 import dev.seeker.core.model.RingDef
 import dev.seeker.core.model.RingKind
 import dev.seeker.core.model.entries
@@ -105,10 +107,12 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var pageDirection = 0
     /** A page change needs a fresh approach to an end before it can fire again. */
     private var pageArmed = true
+    /** A lift immediately after a layer change must not fire the child that landed under the finger. */
+    private var pageChangedAt = 0L
 
     /** Holding at either end of the Apps list advances or steps back a layer. */
     private val pageTask = Runnable {
-        if (!engaged || depth != 1 || activeRing?.kind != RingKind.APPS) return@Runnable
+        if (!engaged || depth != 1 || activeRing == null) return@Runnable
         when (pageDirection) {
             1 -> advancePage()
             -1 -> retreatPage()
@@ -442,7 +446,12 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (wasDepth == 1) {
             // Releasing in the hub (or anywhere off a child) runs nothing; the
             // 350 ms dwell is how the parent comes back while the finger is down.
-            if (index >= 0) children.getOrNull(index)?.let(::runChild)
+            // All apps is a layer, so its child is entered while holding, not run.
+            if (index >= 0 && SystemClock.uptimeMillis() - pageChangedAt > 700L) {
+                children.getOrNull(index)?.let { child ->
+                    if (!child.allApps) runChild(child)
+                }
+            }
             return
         }
 
@@ -473,6 +482,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         allAppsPage = -1
         pageDirection = 0
         pageArmed = true
+        pageChangedAt = 0L
         handler.removeCallbacks(pageTask)
         fan?.apply {
             ringDepth = 0
@@ -490,6 +500,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         allAppsPage = -1
         pageDirection = 0
         pageArmed = true
+        pageChangedAt = 0L
         handler.removeCallbacks(pageTask)
         fan?.apply {
             ringDepth = 0
@@ -530,7 +541,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             val last = ringChildren.size - 1
             val first = view.firstVisibleIndex(ringChildren.size)
             val direction = when {
-                activeRing?.kind != RingKind.APPS || last < 1 -> 0
+                activeRing == null || last < 1 -> 0
+                index >= 0 && ringChildren.getOrNull(index)?.allApps == true -> 1
                 index == last -> 1
                 index >= 0 && index <= first -> -1
                 else -> 0
@@ -539,7 +551,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             if (direction != pageDirection) {
                 pageDirection = direction
                 handler.removeCallbacks(pageTask)
-                if (direction != 0 && pageArmed && activeRing?.kind == RingKind.APPS) {
+                if (direction != 0 && pageArmed) {
                     handler.postDelayed(pageTask, PAGE_DWELL_MS)
                 }
             }
@@ -610,6 +622,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         allAppsPage = -1
         pageDirection = 0
         pageArmed = true
+        pageChangedAt = 0L
         handler.removeCallbacks(pageTask)
         hovered = -1
         overHub = false
@@ -638,14 +651,28 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             if (dispatcher.currentPackage() == null) "No app in front yet" else null
     }
 
-    private fun resolveChildren(ring: RingDef): List<RingChild> = when (ring.kind) {
-        RingKind.APPS -> ring.children.mapNotNull { packageName ->
-            val label = appLabel(packageName) ?: return@mapNotNull null
-            RingChild(label = label, icon = "apps", packageName = packageName)
-        }
+    private fun resolveChildren(ring: RingDef): List<RingChild> = ring.children.mapNotNull { token ->
+        when {
+            token == RingChildren.ALL_APPS ->
+                RingChild(label = "All apps", icon = "apps", allApps = true)
 
-        else -> ring.children.mapNotNull { actionId ->
-            ActionRegistry.find(actionId)?.let { action ->
+            RingChildren.isApp(token) -> {
+                val packageName = RingChildren.id(token)
+                val label = appLabel(packageName) ?: return@mapNotNull null
+                RingChild(label = label, icon = "apps", packageName = packageName)
+            }
+
+            RingChildren.isAction(token) ->
+                ActionRegistry.find(RingChildren.id(token))?.let { action ->
+                    RingChild(label = action.label, icon = action.icon, action = action)
+                }
+
+            ring.kind == RingKind.APPS -> {
+                val label = appLabel(token) ?: return@mapNotNull null
+                RingChild(label = label, icon = "apps", packageName = token)
+            }
+
+            else -> ActionRegistry.find(token)?.let { action ->
                 RingChild(label = action.label, icon = action.icon, action = action)
             }
         }
@@ -717,6 +744,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             clearHover()
         }
         hovered = -1
+        pageChangedAt = SystemClock.uptimeMillis()
         haptics.perform(HapticEvent.PAGE)
     }
 
@@ -739,6 +767,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             clearHover()
         }
         hovered = -1
+        pageChangedAt = SystemClock.uptimeMillis()
         haptics.perform(HapticEvent.PAGE)
     }
 
@@ -761,10 +790,9 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     }
 
     private fun runChild(child: RingChild) {
-        playClick()
-        haptics.perform(HapticEvent.FIRE)
-
         if (child.packageName != null) {
+            playClick()
+            haptics.perform(HapticEvent.FIRE)
             if (!dispatcher.openPackage(child.packageName)) {
                 toast("Couldn't open ${child.label}")
             }
@@ -792,6 +820,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         val icon: String,
         val action: Action? = null,
         val packageName: String? = null,
+        val allApps: Boolean = false,
     ) {
         fun fanSlice(): FanSlice = FanSlice(
             label = label,
