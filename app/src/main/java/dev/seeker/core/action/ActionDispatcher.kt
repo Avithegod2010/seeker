@@ -41,6 +41,16 @@ class ActionDispatcher(private val service: AccessibilityService) {
     /** The package the user is looking at, kept current by the service. */
     var foregroundPackage: String? = null
 
+    /**
+     * The package in front right now. The cached value can lag after a service
+     * restart, so the active window wins when it is available.
+     */
+    fun currentPackage(): String? =
+        runCatching { service.rootInActiveWindow?.packageName?.toString() }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: foregroundPackage
+
     fun perform(action: Action): Boolean = when (action.id) {
         "quick_settings" -> global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
         "notifications" -> global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
@@ -105,7 +115,7 @@ class ActionDispatcher(private val service: AccessibilityService) {
         action.id == "clear_notifications" && !Setup.notificationAccess(service) ->
             "Clearing notifications needs notification access"
 
-        action.id.startsWith("app_") && foregroundPackage == null ->
+        action.id.startsWith("app_") && currentPackage() == null ->
             "No app in front yet"
 
         action.id == "app_force_stop" && !canReadWindows() ->
@@ -227,8 +237,8 @@ class ActionDispatcher(private val service: AccessibilityService) {
         return info.canRetrieveWindowContent
     }
 
-    private fun openForegroundSettings(action: String): Boolean {
-        val pkg = foregroundPackage ?: return false
+    private fun openForegroundSettings(action: String, packageName: String? = currentPackage()): Boolean {
+        val pkg = packageName ?: return false
         return runCatching {
             val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
@@ -247,22 +257,25 @@ class ActionDispatcher(private val service: AccessibilityService) {
      * invented: the user is told it could not be found.
      */
     private fun forceStopForeground(): Boolean {
-        val pkg = foregroundPackage ?: return false
+        val pkg = currentPackage() ?: return false
         if (!canReadWindows()) return false
         if (pkg == service.packageName) {
             toast("Seeker is the app in front")
             return true
         }
-        if (!openForegroundSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) return false
+        if (!openForegroundSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) return false
 
         clickByText(match = ::isForceStop, attempts = 14) { found ->
             if (!found) {
                 toast("Couldn't find Force stop on this screen")
                 return@clickByText
             }
-            clickByText(match = ::isConfirm, attempts = 10) { confirmed ->
-                if (!confirmed) toast("Force stop needs one more tap")
-            }
+            // Samsung animates the confirmation in; give it a moment, then poll.
+            handler.postDelayed({
+                clickByText(match = ::isConfirm, attempts = 25) { confirmed ->
+                    if (!confirmed) toast("Force stop needs one more tap")
+                }
+            }, 400L)
         }
         return true
     }

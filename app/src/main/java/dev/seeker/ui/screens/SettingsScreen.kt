@@ -290,6 +290,12 @@ fun SettingsScreen() {
                 subtitle = "Seeker never asks for internet access",
                 icon = Icons.Filled.Tune,
             )
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(start = 66.dp))
+            InfoRow(
+                title = "Screen reading",
+                subtitle = "Only when you tap a Current-app button",
+                icon = Icons.Filled.Info,
+            )
         }
     }
 

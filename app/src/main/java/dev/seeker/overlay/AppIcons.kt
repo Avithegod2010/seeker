@@ -51,6 +51,7 @@ object AppIcons {
         "dashboard" to 0xe871,
         "settings" to 0xe8b8,
         "add" to 0xe145,
+        "edit" to 0xe3c9,
     )
 
     fun glyph(name: String): String? =

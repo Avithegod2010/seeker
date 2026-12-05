@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +48,7 @@ import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.RingDef
 import dev.seeker.core.model.SliceContent
 import dev.seeker.core.model.entries
+import dev.seeker.core.model.rowHint
 import dev.seeker.core.model.toFanSlice
 import dev.seeker.ui.components.IconGlyph
 import dev.seeker.ui.components.PieStage
@@ -307,11 +309,7 @@ private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = when (ring.children.size) {
-                    0 -> "Ring · empty"
-                    1 -> "Ring · 1 button"
-                    else -> "Ring · ${ring.children.size} buttons"
-                },
+                text = ring.rowHint(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textMuted,
                 maxLines = 1,
@@ -320,16 +318,13 @@ private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
         }
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(Radii.chip))
+                .size(34.dp)
+                .clip(CircleShape)
                 .background(colors.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onEdit)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .clickable(onClick = onEdit),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "Edit",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.accent,
-            )
+            IconGlyph("edit", size = 17.dp, tint = colors.accent)
         }
         Icon(
             imageVector = Icons.Filled.DragHandle,

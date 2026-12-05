@@ -180,10 +180,12 @@ class FanView(
                 refreshClock()
                 openAnimator.interpolator = DecelerateInterpolator(2.2f)
             } else {
-                // Never leave a ring half-open behind a dismissed fan.
+                // Never leave a ring half-open behind a dismissed fan, and never
+                // reopen with the last gesture's highlight still lit.
                 ringDepth = 0
                 ringSlices = emptyList()
                 ringAnchor = -1
+                clearHover()
                 openAnimator.interpolator = AccelerateInterpolator(1.6f)
             }
             openAnimator.cancel()

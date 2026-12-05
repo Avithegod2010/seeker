@@ -39,6 +39,29 @@ data class RingDef(
     val builtIn: Boolean = false,
 )
 
+/** The hard cap from the design: five buttons per ring, one level deep. */
+const val MAX_RING_CHILDREN = 5
+
+/** One-line description used by the pie list and the picker, kept in one place. */
+fun RingDef.describe(): String = when (kind) {
+    RingKind.APPS -> "Apps ring · ${children.size} of $MAX_RING_CHILDREN"
+    RingKind.NOW_PLAYING -> "Now playing · ${children.size} controls"
+    RingKind.CURRENT_APP -> "Current app · ${children.size} controls"
+    RingKind.ACTIONS -> buttons()
+}
+
+/** Tighter wording for the pie list, where the edit action shares the row. */
+fun RingDef.rowHint(): String = when (kind) {
+    RingKind.APPS -> "Apps ring · ${children.size} of $MAX_RING_CHILDREN"
+    else -> buttons()
+}
+
+private fun RingDef.buttons(): String = when (children.size) {
+    0 -> "Ring · empty"
+    1 -> "Ring · 1 button"
+    else -> "Ring · ${children.size} buttons"
+}
+
 data class PieConfig(
     val slices: List<SliceContent> = emptyList(),
     val rings: Map<String, RingDef> = emptyMap(),

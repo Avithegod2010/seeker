@@ -250,7 +250,7 @@ fun RingEditorSheet(
                                 onDraggingChanged = { dragging = it },
                                 onReorder = { commit(draft.copy(children = it)) },
                             ) { index, child, isDragging ->
-                                val action = if (draft.kind == RingKind.ACTIONS) {
+                                val action = if (draft.kind != RingKind.APPS) {
                                     ActionRegistry.find(child)
                                 } else {
                                     null

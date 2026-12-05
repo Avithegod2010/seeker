@@ -372,6 +372,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         handler.removeCallbacks(holdTask)
         handler.removeCallbacks(hubTask)
         resetRing()
+        fan?.clearHover()
         strip?.setEngaged(true)
         setFanVisible(true)
         updateHover(screenX, screenY)
@@ -557,7 +558,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
             ActionRegistry.find("media_play_pause")?.let(dispatcher::reasonFor)
 
         RingKind.CURRENT_APP ->
-            if (foreground == null) "No app in front yet" else null
+            if (dispatcher.currentPackage() == null) "No app in front yet" else null
     }
 
     private fun resolveChildren(ring: RingDef): List<RingChild> = when (ring.kind) {

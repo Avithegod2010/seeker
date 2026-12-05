@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.seeker.core.model.BuiltInRings
+import dev.seeker.core.model.MAX_RING_CHILDREN
 import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.RingDef
 import dev.seeker.core.model.RingKind
@@ -62,7 +63,7 @@ class PieConfigStore(private val context: Context) {
 
     companion object {
         const val MAX_SLICES = 7
-        const val MAX_CHILDREN = 5
+        const val MAX_CHILDREN = MAX_RING_CHILDREN
 
         val DEFAULT_SLICES: List<SliceContent> = listOf(
             "quick_settings",

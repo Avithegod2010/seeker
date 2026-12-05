@@ -38,6 +38,8 @@ Non-negotiables: no network permission, no analytics, no accounts, MIT, private 
   Re-writing the same value does not restart it; toggle through a shorter list first.
 - State checks: `dumpsys window windows | grep "Seeker handle"`, `dumpsys activity activities | grep topResumed`.
 - Gesture-exclusion cap is 200 dp per edge; the strip submits exactly 200 dp.
+- Notification access (Now-playing ring): `cmd notification allow_listener dev.seeker.debug/dev.seeker.overlay.SeekerNotificationListener`.
+- Camera/media tests: the phone auto-rotates when Settings or Calculator open. Pin `settings put system accelerometer_rotation 0; settings put system user_rotation 0`, then restore `1` at the end.
 
 ## House rules
 
@@ -68,6 +70,8 @@ Non-negotiables: no network permission, no analytics, no accounts, MIT, private 
 | Look | Expressive + Glass, tint, hole, corners, icons, motion, pie size, edge fill, sound |
 | Home | setup checklist, real preview, practice stage |
 | Settings | pause switch, QS tile, theme mode, haptics, hold delay, per-app pause, backup |
+| Rings | nested fan, dimmed parent, hub back, child editor, persisted JSON |
+| Built-in rings | Apps (launcher icons), Actions, Now playing (MediaSession), Current app |
 
 Key files: `overlay/EdgeOverlay.kt`, `overlay/FanView.kt`, `overlay/HandleStrip.kt`,
 `overlay/PieGeometry.kt`, `overlay/HandlePainter.kt`, `core/model/*`,
@@ -80,7 +84,7 @@ Key files: `overlay/EdgeOverlay.kt`, `overlay/FanView.kt`, `overlay/HandleStrip.
 Each step: implement → build → install → verify on device → commit → push.
 Do not start step N+1 with step N unverified.
 
-## Step 1 — Rings (mechanism) · spec in `docs/rings.md`
+## Step 1 — Rings (mechanism) · done, verified 2026-12-05
 
 A ring is a slice that opens a child fan instead of running an action.
 
@@ -98,7 +102,15 @@ Acceptance: create a 3-child ring; hold it → child fan (parent dimmed); releas
 a child → runs and closes; slide back to hub → parent returns; lift on hub at depth
 0 → nothing runs; reorder persists across restart.
 
-## Step 2 — Built-in rings
+Device evidence (test phone, 1080×2340): created Home/Back/Recents through the
+editor; holding the ring drew the child fan and dimmed the parent; releasing on
+Recents opened RecentsActivity; a 350 ms hub dwell restored the parent with the
+ring lit; a hub lift at depth 0 left LauncherActivity untouched; after dragging
+Recents to the top and force-stopping/restarting the app, the editor still showed
+Recents, Home, Back. Decisions are recorded in `docs/rings.md` (layer dim, open
+on hover, hub lift behaviour, reference model, icon pencils).
+
+## Step 2 — Built-in rings · done, verified 2026-12-05
 
 - **Apps ring**: five launchable apps, chosen with the existing app picker.
 - **Actions ring**: curated subset of the catalogue, same editor.
@@ -109,6 +121,23 @@ a child → runs and closes; slide back to hub → parent returns; lift on hub a
   privacy claim on Home, so update the copy and the README when you do.
 
 Acceptance: each ring opens and its children run.
+
+Device evidence: Apps ring opened with three cached launcher icons and launching
+the Clock child resumed `com.sec.android.app.clockpackage/.ClockPackage`. Actions
+ring's Recents child opened RecentsActivity. Now playing ring showed
+`Playing · Teri Deewani`, and its play/pause child moved `dumpsys media_session`
+from `PLAYING(3)` to `PAUSED(2)`. With notification access revoked the editor
+showed "Notification access is off" and the ring refused to open. Current app
+ring opened Calculator's `InstalledAppDetails`, its `AppNotificationSettingsActivity`,
+and its Force stop dialog; after confirmation `pidof` was empty and the Force stop
+button was disabled. The foreground package is read from `rootInActiveWindow` at
+action time, because a cached value goes stale across service restarts.
+
+Honest limits: force stop is OEM-screen automation (find "Force stop", then the
+confirmation) and says so if the control is not found. Media `play()` depends on
+the player accepting a controller command while paused; this device's player
+pauses reliably but does not resume from a paused external controller, so the
+ring does not claim otherwise.
 
 ## Step 3 — Hub content
 
@@ -171,3 +200,12 @@ Privacy per permission, bug report intent, changelog screen, first locale pass.
 7. Attribute an action to the user's real touch only — synthetic injection can
    produce `ACTION_OUTSIDE` at odd coordinates; verify with `dumpsys`, not screenshots
    alone.
+8. The phone auto-rotates when Settings or Calculator open, moving the handle from
+   x≈1060 to x≈2320. Pin portrait before an edge gesture and restore auto-rotate after.
+9. After an install or a force-stop the accessibility service does not always rebind.
+   Re-write `enabled_accessibility_services` with a shorter list first, then the full
+   list, and check `dumpsys window windows | grep "Seeker handle"`.
+10. A cached foreground package goes stale across service restarts. The Current-app
+    actions read `rootInActiveWindow.packageName` at action time.
+11. Samsung's Force stop confirmation can take longer than two seconds to animate in;
+    poll for the OK button for about five seconds, and say so if it is not found.

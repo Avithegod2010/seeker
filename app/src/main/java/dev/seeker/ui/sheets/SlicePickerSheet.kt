@@ -49,8 +49,8 @@ import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.PieConfigStore
 import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.RingDef
-import dev.seeker.core.model.RingKind
 import dev.seeker.core.model.SliceContent
+import dev.seeker.core.model.describe
 import dev.seeker.ui.components.IconGlyph
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
@@ -162,7 +162,7 @@ fun SlicePickerSheet(
                             PieSlot(
                                 index = index,
                                 label = it.label,
-                                hint = ringHint(it),
+                                hint = it.describe(),
                                 icon = it.icon,
                                 content = content,
                             )
@@ -222,7 +222,7 @@ fun SlicePickerSheet(
                     items(ringsToAdd, key = { "r-${it.id}" }) { ring ->
                         PickerRow(
                             label = ring.label,
-                            hint = ringHint(ring),
+                            hint = ring.describe(),
                             icon = ring.icon,
                             isRing = true,
                             trailing = {
@@ -461,18 +461,11 @@ private fun CircleAction(
     }
 }
 
-private fun ringHint(ring: RingDef): String = when (ring.kind) {
-    RingKind.APPS -> "Apps ring · ${ring.children.size} of ${PieConfigStore.MAX_CHILDREN}"
-    RingKind.ACTIONS -> "Ring · ${ring.children.size} of ${PieConfigStore.MAX_CHILDREN} buttons"
-    RingKind.NOW_PLAYING -> "Now playing · media controls"
-    RingKind.CURRENT_APP -> "Current app · app controls"
-}
-
 private fun Action.matches(query: String): Boolean =
     queryMatches(query, label, hint)
 
 private fun RingDef.matches(query: String): Boolean =
-    queryMatches(query, label, ringHint(this))
+    queryMatches(query, label, describe())
 
 private fun queryMatches(query: String, vararg fields: String): Boolean {
     val value = query.trim()

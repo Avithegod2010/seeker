@@ -10,11 +10,13 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **The pie.** Up to seven slices fanned from a point on the screen edge, with a 41% hub and rounded corners. The pointed slice grows, the previous one recedes, and a light tick marks each crossing. Lifting on a slice runs it; a flick that overshoots the rim still lands; lifting on the clock runs nothing.
 
-**24 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications. Each declares what it needs, so anything unavailable says so instead of failing silently.
+**Rings.** A slice can open a second fan instead of running an action. Apps, Actions, Now playing and Current app are built in, and you can build your own group. The child fan opens inside the parent at 62% of its radius, the parent dims to 35%, the hub becomes a back control, and resting in the hub for a moment brings the parent back. Five children per ring, one level deep.
+
+**30 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications, media-session play/pause, next and previous, and force stop, app info and notification settings for the app in front. Each declares what it needs, so anything unavailable says so instead of failing silently.
 
 **Hold to fire.** Rest a slice for the configured delay and it runs without lifting.
 
-**Nine handle shapes.** Pill, three, beads, glow, drop, moon, tab, aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
+**Eight handle shapes.** Pill, three, beads, glow, drop, moon, tab and aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
 
 **Two themes.** Expressive (solid) and Glass (translucent slices with hairline rims). Tint, hole, corner radius, icon size, motion speed, pie size, edge fill, hub content and a click on fire. Dynamic colour takes the accent from the wallpaper.
 
@@ -22,15 +24,15 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Practice.** A quiet stage that runs the real renderer and real hit-testing, but executes nothing.
 
-**Backup.** Slices, handle, look and settings as one JSON file through the system picker.
+**Backup.** Slices, rings, handle, look and settings as one JSON file through the system picker.
 
 ## Design
 
-One permission draws and acts: the accessibility service hosts the overlay, performs global actions and knows the foreground app. One 400 KB icon font instead of dozens of vectors. Every preview in the app — Home, Slices, Look, the theme cards — is the overlay's own renderer, so the preview cannot drift from the product.
+One permission draws and acts: the accessibility service hosts the overlay, performs global actions and knows the foreground app. Notification access is optional and used only for the Now-playing ring and clearing notifications. Screen content is read only when you press a Current-app button, so Seeker can find and press the app's own Force stop control — never stored, never sent anywhere. One 400 KB icon font instead of dozens of vectors. Every preview in the app — Home, Slices, Look, the theme cards — is the overlay's own renderer, so the preview cannot drift from the product.
 
 ## Status
 
-Twelve planned parts; ten complete, polish and release hardening in progress.
+The ten original parts are complete, and the follow-up roadmap's first two steps — rings and their built-in groups — are done.
 
 | Part | Scope | State |
 | --- | --- | --- |
@@ -44,8 +46,8 @@ Twelve planned parts; ten complete, polish and release hardening in progress.
 | 8 | Look: themes | done |
 | 9 | Home and first run | done |
 | 10 | Settings, reliability, backup | done |
-| 11 | Practice and polish | in progress |
-| 12 | Release hardening | in progress |
+| 11 | Rings: nested fan, groups, editor | done |
+| 12 | Built-in rings: Apps, Actions, Now playing, Current app | done |
 
 ## Requirements
 

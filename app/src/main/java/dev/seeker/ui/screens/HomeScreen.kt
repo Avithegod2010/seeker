@@ -120,7 +120,7 @@ fun HomeScreen(
             if (!accessibility) add(
                 SetupItem(
                     title = "Accessibility",
-                    subtitle = "Draws the handle, runs slices, presses buttons you ask for",
+                    subtitle = "Draws the handle and runs your slices",
                     icon = Icons.Filled.Accessibility,
                     required = true,
                     onClick = { Setup.openAccessibility(context) },
