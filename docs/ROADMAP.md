@@ -282,6 +282,16 @@ the `All apps` child showed `All apps 1/66` and no launch; releasing on the
 play/pause child produced exactly one FIRE event. Restored rotation and font
 settings afterwards.
 
+## Fan geometry fix — every child was not visible · verified 2026-12-06
+
+A five-child ring only drew four children. The arc started at 62° and swept 236°;
+the first slice's centre landed below 90°, which is off-screen for an edge hub,
+so it was clipped. The fan now starts straight down at 90° and sweeps at most
+180° (`fillEdge`) or 150° otherwise, so the whole child list lives inside the
+visible half-circle. Device evidence: the same five-child Apps ring now draws
+Play or pause, All apps, Settings, Clock/Calculator and the settings gear, one
+per slice.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

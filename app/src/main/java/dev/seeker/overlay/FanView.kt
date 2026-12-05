@@ -61,7 +61,8 @@ class FanView(
         }
 
     private val gapDeg = 1.1f
-    private val fanStart = 62f
+    /** Straight down from the edge hub; the fan then covers the visible half-circle. */
+    private val fanStart = 90f
 
     /**
      * Ring geometry, declared together and never inline: the child fan keeps

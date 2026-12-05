@@ -87,7 +87,7 @@ fun LookConfig.toStyle(radiusPx: Float, density: Float): PieStyle = PieStyle(
     cornerPx = cornerDp * density,
     iconPx = iconDp * density,
     motionScale = 100f / motionPercent.coerceAtLeast(1),
-    sweepDeg = if (fillEdge) 236f else 164f,
+    sweepDeg = if (fillEdge) 180f else 150f,
     glass = theme == PieTheme.GLASS,
     palette = paletteFor(theme, tint, customAccent),
     centre = centre,
