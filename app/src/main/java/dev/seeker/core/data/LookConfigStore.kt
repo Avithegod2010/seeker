@@ -27,6 +27,7 @@ class LookConfigStore(private val context: Context) {
                     ?: defaults.theme,
                 tint = prefs[Tint]?.let { runCatching { PieTint.valueOf(it) }.getOrNull() }
                     ?: defaults.tint,
+                customAccent = prefs[CustomAccent]?.takeIf { it != -1 } ?: defaults.customAccent,
                 holePercent = prefs[Hole] ?: defaults.holePercent,
                 cornerDp = prefs[Corner] ?: defaults.cornerDp,
                 iconDp = prefs[Icon] ?: defaults.iconDp,
@@ -48,6 +49,7 @@ class LookConfigStore(private val context: Context) {
         context.seekerDataStore.edit { prefs ->
             prefs[Theme] = config.theme.name
             prefs[Tint] = config.tint.name
+            prefs[CustomAccent] = config.customAccent ?: -1
             prefs[Hole] = config.holePercent
             prefs[Corner] = config.cornerDp
             prefs[Icon] = config.iconDp
@@ -66,6 +68,7 @@ class LookConfigStore(private val context: Context) {
     private companion object {
         val Theme = stringPreferencesKey("look_theme")
         val Tint = stringPreferencesKey("look_tint")
+        val CustomAccent = intPreferencesKey("look_custom_accent")
         val Hole = intPreferencesKey("look_hole")
         val Corner = intPreferencesKey("look_corner")
         val Icon = intPreferencesKey("look_icon")

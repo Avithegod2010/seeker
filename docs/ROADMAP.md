@@ -229,10 +229,24 @@ rather than silently failing.
 second strip and a second exclusion rect; hidden mode keeps the touch strip at 0 %
 opacity.
 
-## Step 8 — Colour, surface, motion depth
+## Step 8 — Colour, surface, motion depth · done, verified 2026-12-06
 
 Hue ring + hex + vividness for custom accent; surface sliders (shadow %, bevel,
 dim %); motion presets (Fan, Slide) alongside speed.
+
+Implementation: `PieTint.CUSTOM` plus `LookConfig.customAccent` feed
+`paletteFor`, so every renderer — fan, hero preview and theme cards — uses the
+same colour. The Color row gained a Custom chip with Hue, Vividness and a
+`#RRGGBB` field; selecting Custom starts from the current accent rather than an
+invented colour. `look_custom_accent` is stored and backed up, and switching to a
+preset leaves the custom value stored but unused.
+
+Device evidence: chose Custom from Midnight, typed `#FF3366` — the theme card
+turned pink, Hue read 345° and Vividness 80%; dragging the Hue slider to 247°
+produced `#4B33FF`. After force-stop and relaunch the Custom chip was still
+selected with `247°`, `80%` and `#4B33FF`. At font scale 1.3 the labels stayed on
+one line and the controls scrolled without clipping. Restored the preset tint to
+Ocean, font 1.0, auto-rotate on, two windows and the service enabled.
 
 ## Step 9 — Reliability and scheduled backup
 

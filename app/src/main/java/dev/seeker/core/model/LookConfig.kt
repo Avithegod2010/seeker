@@ -11,7 +11,7 @@ enum class PieTheme {
     EMBER,
 }
 
-enum class PieTint { LILAC, MONO, OCEAN, SUNSET, VIOLET }
+enum class PieTint { LILAC, MONO, OCEAN, SUNSET, VIOLET, CUSTOM }
 
 enum class PieMotion { FAN, SLIDE }
 
@@ -37,6 +37,8 @@ data class PiePalette(
 data class LookConfig(
     val theme: PieTheme = PieTheme.EXPRESSIVE,
     val tint: PieTint = PieTint.LILAC,
+    /** ARGB used when [tint] is CUSTOM; null means no custom colour chosen yet. */
+    val customAccent: Int? = null,
     val holePercent: Int = 41,
     val cornerDp: Int = 20,
     val iconDp: Int = 30,
@@ -87,7 +89,7 @@ fun LookConfig.toStyle(radiusPx: Float, density: Float): PieStyle = PieStyle(
     motionScale = 100f / motionPercent.coerceAtLeast(1),
     sweepDeg = if (fillEdge) 236f else 164f,
     glass = theme == PieTheme.GLASS,
-    palette = paletteFor(theme, tint),
+    palette = paletteFor(theme, tint, customAccent),
     centre = centre,
     shadowPercent = shadowPercent,
     bevel = bevel,
@@ -243,6 +245,7 @@ fun PieTint.label(): String = when (this) {
     PieTint.OCEAN -> "Ocean"
     PieTint.SUNSET -> "Sunset"
     PieTint.VIOLET -> "Violet"
+    PieTint.CUSTOM -> "Custom"
 }
 
 fun PieMotion.label(): String = when (this) {
@@ -269,6 +272,7 @@ private fun tintColor(tint: PieTint): Int = when (tint) {
     PieTint.OCEAN -> 0xFF8FD3F4.toInt()
     PieTint.SUNSET -> 0xFFF4A88F.toInt()
     PieTint.VIOLET -> 0xFF7C5CFC.toInt()
+    PieTint.CUSTOM -> 0xFFC9B6F7.toInt()
 }
 
 private fun isLight(color: Int): Boolean {
@@ -352,9 +356,9 @@ private fun basePalette(theme: PieTheme): PiePalette = when (theme) {
 }
 
 /** The theme's surfaces with the chosen accent applied. */
-fun paletteFor(theme: PieTheme, tint: PieTint): PiePalette {
+fun paletteFor(theme: PieTheme, tint: PieTint, customAccent: Int? = null): PiePalette {
     val base = basePalette(theme)
-    val accent = tintColor(tint)
+    val accent = if (tint == PieTint.CUSTOM && customAccent != null) customAccent else tintColor(tint)
     return base.copy(
         selected = accent,
         iconSelected = if (isLight(accent)) 0xFF17141C.toInt() else 0xFFFFFFFF.toInt(),

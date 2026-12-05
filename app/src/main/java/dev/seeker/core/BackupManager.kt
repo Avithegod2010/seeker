@@ -106,6 +106,7 @@ object BackupManager {
     private fun LookConfig.toJson(): JSONObject = JSONObject().apply {
         put("theme", theme.name)
         put("tint", tint.name)
+        put("customAccent", customAccent ?: -1)
         put("holePercent", holePercent)
         put("cornerDp", cornerDp)
         put("iconDp", iconDp)
@@ -153,6 +154,7 @@ object BackupManager {
                 ?: defaults.theme,
             tint = optString("tint").let { runCatching { PieTint.valueOf(it) }.getOrNull() }
                 ?: defaults.tint,
+            customAccent = optInt("customAccent", -1).takeIf { it != -1 } ?: defaults.customAccent,
             holePercent = optInt("holePercent", defaults.holePercent),
             cornerDp = optInt("cornerDp", defaults.cornerDp),
             iconDp = optInt("iconDp", defaults.iconDp),

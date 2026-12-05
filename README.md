@@ -24,7 +24,7 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Eight handle shapes.** Pill, three, beads, glow, drop, moon, tab and aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
 
-**Six themes.** Expressive, Glass, Retro, Monolith, Midnight and Ember. Each one carries its own palette, geometry, surface and motion, and the Look screen previews every theme with the real renderer. Shadow, bevel, dim, icon size, accent, Fan/Slide motion, pie size, edge fill and click-on-fire are yours to adjust; dynamic colour takes the app accent from the wallpaper.
+**Six themes.** Expressive, Glass, Retro, Monolith, Midnight and Ember. Each one carries its own palette, geometry, surface and motion, and the Look screen previews every theme with the real renderer. Shadow, bevel, dim, icon size, accent, Fan/Slide motion, pie size, edge fill and click-on-fire are yours to adjust — including your own accent by hue, vividness or hex. Dynamic colour takes the app accent from the wallpaper.
 
 **A hub that earns its space.** Clock, date, battery percentage, next alarm or the current track and artist, all drawn in the centre of the pie with contrast chosen by the theme.
 

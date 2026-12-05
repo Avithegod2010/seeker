@@ -68,6 +68,7 @@ import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Icons used by the theme thumbnail and the hero strip. */
 private val PreviewSlices = listOf(
@@ -356,7 +357,7 @@ private fun LookPreview(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
                 Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(Color(paletteFor(look.theme, look.tint).selected)),
+                    .background(Color(paletteFor(look.theme, look.tint, look.customAccent).selected)),
             )
             Text(
                 text = look.theme.label(),
@@ -661,14 +662,14 @@ private fun RowDivider() {
 
 @Composable
 private fun ColorChooser(look: LookConfig, update: (LookConfig) -> Unit) {
+    val colors = Seeker.colors
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Dimens.s),
         verticalArrangement = Arrangement.spacedBy(Dimens.s),
     ) {
         PieTint.entries.forEach { tint ->
-            val palette = paletteFor(look.theme, tint)
+            val palette = paletteFor(look.theme, tint, look.customAccent)
             val selected = look.tint == tint
-            val colors = Seeker.colors
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
@@ -676,7 +677,18 @@ private fun ColorChooser(look: LookConfig, update: (LookConfig) -> Unit) {
                     .then(
                         if (selected) Modifier.border(1.dp, colors.accent, CircleShape) else Modifier,
                     )
-                    .clickable { update(look.copy(tint = tint)) }
+                    .clickable {
+                        update(
+                            if (tint == PieTint.CUSTOM && look.customAccent == null) {
+                                look.copy(
+                                    tint = tint,
+                                    customAccent = paletteFor(look.theme, look.tint, look.customAccent).selected,
+                                )
+                            } else {
+                                look.copy(tint = tint)
+                            },
+                        )
+                    }
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -695,7 +707,73 @@ private fun ColorChooser(look: LookConfig, update: (LookConfig) -> Unit) {
             }
         }
     }
+
+    if (look.tint != PieTint.CUSTOM) return
+    val accent = look.customAccent ?: return
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(accent, it) }
+
+    Spacer(Modifier.height(Dimens.m))
+
+    SeekerSlider(
+        title = "Hue",
+        valueText = "${hsv[0].roundToInt()}°",
+        value = hsv[0],
+        range = 0f..360f,
+        onValueChange = { hue ->
+            update(
+                look.copy(
+                    customAccent = android.graphics.Color.HSVToColor(
+                        floatArrayOf(hue, hsv[1].coerceAtLeast(0.18f), hsv[2]),
+                    ),
+                ),
+            )
+        },
+    )
+    SeekerSlider(
+        title = "Vividness",
+        valueText = "${(hsv[1] * 100).roundToInt()}%",
+        value = hsv[1] * 100f,
+        range = 0f..100f,
+        onValueChange = { vivid ->
+            update(
+                look.copy(
+                    customAccent = android.graphics.Color.HSVToColor(
+                        floatArrayOf(hsv[0], (vivid / 100f).coerceAtLeast(0.05f), hsv[2]),
+                    ),
+                ),
+            )
+        },
+    )
+
+    Spacer(Modifier.height(Dimens.s))
+
+    var hexText by rememberSaveable(accent) { mutableStateOf(hexOf(accent)) }
+    androidx.compose.foundation.text.BasicTextField(
+        value = hexText,
+        onValueChange = { typed ->
+            hexText = typed
+            val parsed = typed.removePrefix("#").toIntOrNull(16)
+            if (typed.removePrefix("#").length == 6 && parsed != null) {
+                update(look.copy(customAccent = (0xFF000000.toInt() or parsed)))
+            }
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = colors.text),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radii.chip))
+            .background(colors.surfaceHigh)
+            .padding(horizontal = Dimens.m, vertical = 10.dp),
+    )
+    Text(
+        text = "Hex colour, #RRGGBB",
+        style = MaterialTheme.typography.bodyMedium,
+        color = colors.textMuted,
+    )
 }
+
+private fun hexOf(color: Int): String =
+    "#" + String.format(java.util.Locale.US, "%06X", color and 0xFFFFFF)
 
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {

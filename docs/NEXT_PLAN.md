@@ -31,7 +31,7 @@ observed gesture and device evidence.
 | --- | --- | --- | --- |
 | 1 | Step 4 — per-slice icon picker · done 2026-12-06 | Personalisation is cheap and visible; the app-icons layer already exists | Searchable grid, override persisted per slice, selected icon shown, no clipping at font 1.3 — verified |
 | 2 | Step 7 — handle extras: `Thread`, hidden mode | Small geometry work, reuses the existing painter | New shape renders; hidden strip stays touchable at 0 % opacity; no mid-gesture resize |
-| 3 | Step 8 — colour/surface/motion depth | Builds on six themes and the new surface controls | Hue/hex accent, vividness, motion presets, all persisted |
+| 3 | Step 8 — colour/surface/motion depth · done 2026-12-06 | Builds on six themes and the new surface controls | Hue/hex accent, vividness, motion presets, all persisted — verified |
 | 4 | Step 6 — Tier-B actions | High value, needs careful capability gating | Every action declares a capability; unavailable ones say why |
 | 5 | Step 9 — reliability + scheduled backup | Needs the app to be dependable before more features | Uptime readout, watchdog, WorkManager backup with honest failure states |
 | 6 | Step 5 — Shizuku advanced access | Optional, device-specific; never blocks the rest | Honest "Shizuku not installed" state; secure settings only when a grant exists |
