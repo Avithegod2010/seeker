@@ -186,11 +186,29 @@ app from a later page; dwell on the first → previous page, then "Apps ›", th
 parent. Haptics: permission granted, no crash, distinct logcat events, and the
 master switch survives restart.
 
-## Step 4 — Per-slice icon picker
+## Step 4 — Per-slice icon picker · done, verified 2026-12-06
 
 Searchable Material Symbols grid, per-slice override persisted. The bundled font is
 Material Icons, not Symbols; either add a symbol→glyph table for the needed subset
 or switch to a Symbol font and accept the size. Show the current icon as selected.
+
+Implementation: `AppIcons.catalog` lists 42 verified glyphs with labels and groups —
+only codepoints already known to exist in the bundled font, so no choice renders
+tofu. `PieConfig.iconOverrides` is keyed by `SliceContent.key()` (the same token the
+store and backup use), is applied in `PieConfig.entries()`, and is stored in its own
+preference key and in version-2 backups. `IconPickerSheet` is a searchable four-column
+grid with the current glyph selected and a "Use the default icon" row. Each row in
+Slices gained an icon button for both actions and rings.
+
+Device evidence (test phone): the sheet opens from the Home row as "Icon for Home"
+with 42 glyphs and the current one selected; searching "wifi" filters to one result;
+picking a glyph changes the row and the live pie preview in the same frame; "Use the
+default icon" restores the house glyph. Overrides are stored as `icon_overrides`
+(`{"home":"wifi"}`) and survived `am force-stop` plus relaunch, both in the
+preference file and on screen. At font scale 1.3 the labels were shortened where
+they wrapped mid-word, and a final pass showed every tile label on one line with no
+clipping; the field now shows "Search icons". Device settings were restored to font
+1.0 and auto-rotate on, with two Seeker windows and the service still enabled.
 
 ## Step 5 — Advanced access via Shizuku
 

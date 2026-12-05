@@ -13,6 +13,12 @@ import dev.seeker.core.action.ActionRegistry
 sealed interface SliceContent {
     data class Single(val actionId: String) : SliceContent
     data class Ring(val id: String) : SliceContent
+
+    /** Stable storage key, shared by the store, backup and icon overrides. */
+    fun key(): String = when (this) {
+        is Single -> actionId
+        is Ring -> "ring:$id"
+    }
 }
 
 enum class RingKind {
@@ -65,6 +71,8 @@ private fun RingDef.buttons(): String = when (children.size) {
 data class PieConfig(
     val slices: List<SliceContent> = emptyList(),
     val rings: Map<String, RingDef> = emptyMap(),
+    /** Keyed by [SliceContent.key]; an empty value means use the action's icon. */
+    val iconOverrides: Map<String, String> = emptyMap(),
 ) {
     fun ringFor(slice: SliceContent): RingDef? =
         (slice as? SliceContent.Ring)?.let { rings[it.id] }
@@ -80,6 +88,9 @@ data class PieEntry(
     val ring: RingDef? = null,
 )
 
+private fun SliceContent.iconOverride(overrides: Map<String, String>): String? =
+    overrides[key()]?.takeIf { it.isNotBlank() }
+
 fun PieConfig.entries(): List<PieEntry> = slices.mapNotNull { slice ->
     when (slice) {
         is SliceContent.Single -> ActionRegistry.find(slice.actionId)?.let { action ->
@@ -87,7 +98,7 @@ fun PieConfig.entries(): List<PieEntry> = slices.mapNotNull { slice ->
                 content = slice,
                 label = action.label,
                 hint = action.hint,
-                icon = action.icon,
+                icon = slice.iconOverride(iconOverrides) ?: action.icon,
                 action = action,
             )
         }
@@ -101,7 +112,7 @@ fun PieConfig.entries(): List<PieEntry> = slices.mapNotNull { slice ->
                     1 -> "Ring · 1 button"
                     else -> "Ring · ${ring.children.size} buttons"
                 },
-                icon = ring.icon,
+                icon = slice.iconOverride(iconOverrides) ?: ring.icon,
                 ring = ring,
             )
         }

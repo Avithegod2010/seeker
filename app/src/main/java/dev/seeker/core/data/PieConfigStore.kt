@@ -37,6 +37,7 @@ class PieConfigStore(private val context: Context) {
                 slices = tokens.mapNotNull(PieCodec::decodeSlice).take(MAX_SLICES),
                 // Built-ins are implicit; a stored copy is an edited version.
                 rings = BuiltInRings.byId + stored,
+                iconOverrides = prefs[ICON_OVERRIDES]?.let(PieCodec::decodeIcons) ?: emptyMap(),
             )
         }
 
@@ -45,6 +46,7 @@ class PieConfigStore(private val context: Context) {
         context.seekerDataStore.edit { prefs ->
             prefs[SLICES] = trimmed.slices.joinToString("\u001F", transform = PieCodec::encodeSlice)
             prefs[RINGS] = PieCodec.encodeRings(trimmed.rings.values)
+            prefs[ICON_OVERRIDES] = PieCodec.encodeIcons(trimmed.iconOverrides)
         }
     }
 
@@ -56,6 +58,15 @@ class PieConfigStore(private val context: Context) {
     suspend fun setRing(ring: RingDef) {
         val current = configSnapshot()
         save(current.copy(rings = current.rings + (ring.id to ring)))
+    }
+
+    /** Null restores the action's or ring's own icon. */
+    suspend fun setIconOverride(key: String, icon: String?) {
+        val current = configSnapshot()
+        val next = current.iconOverrides.toMutableMap().apply {
+            if (icon.isNullOrBlank()) remove(key) else put(key, icon)
+        }
+        save(current.copy(iconOverrides = next))
     }
 
     private suspend fun configSnapshot(): PieConfig =
@@ -84,6 +95,7 @@ class PieConfigStore(private val context: Context) {
 
         private val SLICES = stringPreferencesKey("slices")
         private val RINGS = stringPreferencesKey("rings")
+        private val ICON_OVERRIDES = stringPreferencesKey("icon_overrides")
     }
 }
 
@@ -92,10 +104,7 @@ object PieCodec {
 
     private const val RING_PREFIX = "ring:"
 
-    fun encodeSlice(slice: SliceContent): String = when (slice) {
-        is SliceContent.Single -> slice.actionId
-        is SliceContent.Ring -> RING_PREFIX + slice.id
-    }
+    fun encodeSlice(slice: SliceContent): String = slice.key()
 
     fun decodeSlice(token: String): SliceContent? {
         val value = token.trim()
@@ -109,6 +118,15 @@ object PieCodec {
 
     fun decodeTokens(raw: String): List<String> =
         raw.split('\u001F').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun encodeIcons(overrides: Map<String, String>): String =
+        JSONObject(LinkedHashMap<String, Any>(overrides)).toString()
+
+    fun decodeIcons(raw: String): Map<String, String> = runCatching {
+        val json = JSONObject(raw)
+        json.keys().asSequence().associateWith { key -> json.optString(key) }
+            .filter { it.value.isNotBlank() }
+    }.getOrDefault(emptyMap())
 
     fun encodeRings(rings: Collection<RingDef>): String {
         val array = JSONArray()

@@ -18,6 +18,8 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **30 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications, media-session play/pause, next and previous, and force stop, app info and notification settings for the app in front. Each declares what it needs, so anything unavailable says so instead of failing silently.
 
+**Your icons.** Search a grid of glyphs from the bundled font and give any slice or ring its own icon; "Use the default icon" puts it back. Overrides survive restarts and travel in backups.
+
 **Hold to fire.** Rest a slice for the configured delay and it runs without lifting.
 
 **Eight handle shapes.** Pill, three, beads, glow, drop, moon, tab and aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.

@@ -55,6 +55,7 @@ import dev.seeker.ui.components.PieStage
 import dev.seeker.ui.components.ReorderableColumn
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.sheets.IconPickerSheet
 import dev.seeker.ui.sheets.RingEditorSheet
 import dev.seeker.ui.sheets.SlicePickerSheet
 import dev.seeker.ui.theme.Dimens
@@ -79,6 +80,7 @@ fun SlicesScreen() {
     var draggingIndex by remember { mutableIntStateOf(-1) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var editingRingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var iconTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Follow the store, except while a drag is in flight so the row cannot jump.
     LaunchedEffect(stored) {
@@ -91,6 +93,14 @@ fun SlicesScreen() {
     fun persist(next: PieConfig) {
         local = next
         scope.launch { store.save(next) }
+    }
+
+    fun pickIcon(key: String, icon: String?) {
+        val next = local.iconOverrides.toMutableMap().apply {
+            if (icon.isNullOrBlank()) remove(key) else put(key, icon)
+        }
+        persist(local.copy(iconOverrides = next))
+        iconTarget = null
     }
 
     fun createRing() {
@@ -170,7 +180,12 @@ fun SlicesScreen() {
                         is SliceContent.Single -> {
                             val action = ActionRegistry.find(content.actionId)
                             if (action != null) {
-                                SliceRow(action = action, dragging = dragging)
+                                SliceRow(
+                                    action = action,
+                                    icon = local.iconOverrides[content.key()] ?: action.icon,
+                                    dragging = dragging,
+                                    onPickIcon = { iconTarget = content.key() },
+                                )
                             }
                         }
 
@@ -179,8 +194,10 @@ fun SlicesScreen() {
                             if (ring != null) {
                                 RingRow(
                                     ring = ring,
+                                    icon = local.iconOverrides[content.key()] ?: ring.icon,
                                     dragging = dragging,
                                     onEdit = { editingRingId = ring.id },
+                                    onPickIcon = { iconTarget = content.key() },
                                 )
                             }
                         }
@@ -231,10 +248,25 @@ fun SlicesScreen() {
             onDismiss = { editingRingId = null },
         )
     }
+
+    val target = iconTarget
+    if (target != null) {
+        IconPickerSheet(
+            title = entries.firstOrNull { it.content.key() == target }?.label ?: "slice",
+            current = local.iconOverrides[target],
+            onPick = { icon -> pickIcon(target, icon) },
+            onDismiss = { iconTarget = null },
+        )
+    }
 }
 
 @Composable
-private fun SliceRow(action: Action, dragging: Boolean) {
+private fun SliceRow(
+    action: Action,
+    icon: String,
+    dragging: Boolean,
+    onPickIcon: () -> Unit,
+) {
     val colors = Seeker.colors
     Row(
         modifier = Modifier
@@ -251,7 +283,7 @@ private fun SliceRow(action: Action, dragging: Boolean) {
                 .background(colors.accent.copy(alpha = if (dragging) 0.24f else 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            IconGlyph(action.icon, size = 20.dp, tint = colors.accent)
+            IconGlyph(icon, size = 20.dp, tint = colors.accent)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -270,6 +302,16 @@ private fun SliceRow(action: Action, dragging: Boolean) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.accent.copy(alpha = 0.16f))
+                .clickable(onClick = onPickIcon),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconGlyph("edit", size = 17.dp, tint = colors.accent)
+        }
         Icon(
             imageVector = Icons.Filled.DragHandle,
             contentDescription = "Drag to reorder",
@@ -280,7 +322,13 @@ private fun SliceRow(action: Action, dragging: Boolean) {
 }
 
 @Composable
-private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
+private fun RingRow(
+    ring: RingDef,
+    icon: String,
+    dragging: Boolean,
+    onEdit: () -> Unit,
+    onPickIcon: () -> Unit,
+) {
     val colors = Seeker.colors
     Row(
         modifier = Modifier
@@ -297,7 +345,7 @@ private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
                 .background(colors.accent.copy(alpha = if (dragging) 0.24f else 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            IconGlyph(ring.icon, size = 20.dp, tint = colors.accent)
+            IconGlyph(icon, size = 20.dp, tint = colors.accent)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -315,6 +363,16 @@ private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.accent.copy(alpha = 0.16f))
+                .clickable(onClick = onPickIcon),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconGlyph("palette", size = 17.dp, tint = colors.accent)
         }
         Box(
             modifier = Modifier

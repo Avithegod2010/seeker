@@ -41,6 +41,7 @@ object BackupManager {
                 put("version", 2)
                 put("slices", JSONArray(pie.slices.map(PieCodec::encodeSlice)))
                 put("rings", JSONArray(PieCodec.encodeRings(pie.rings.values)))
+                put("icons", JSONObject(LinkedHashMap<String, Any>(pie.iconOverrides)))
                 put("handle", handle.toJson())
                 put("look", look.toJson())
                 put("settings", settings.toJson())
@@ -65,13 +66,16 @@ object BackupManager {
             }
             val slices = sliceTokens?.mapNotNull(PieCodec::decodeSlice)
             val rings = root.optJSONArray("rings")?.toString()?.let(PieCodec::decodeRings)
+            val icons = root.optString("icons").takeIf { it.isNotBlank() }
+                ?.let(PieCodec::decodeIcons)
 
-            if (slices != null || rings != null) {
+            if (slices != null || rings != null || icons != null) {
                 val current = PieConfigStore(context).config.first()
                 PieConfigStore(context).save(
                     PieConfig(
                         slices = slices ?: current.slices,
                         rings = current.rings + (rings ?: emptyMap()),
+                        iconOverrides = icons ?: current.iconOverrides,
                     ),
                 )
             }

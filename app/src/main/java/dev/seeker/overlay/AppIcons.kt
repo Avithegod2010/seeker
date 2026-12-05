@@ -60,6 +60,58 @@ object AppIcons {
         "schedule" to 0xe8b5,
     )
 
+    /** A label and group for every verified codepoint in the bundled font.
+     *  Only glyphs already known to exist are offered, so no choice renders tofu. */
+    data class IconOption(val name: String, val label: String, val category: String)
+
+    val catalog: List<IconOption> = listOf(
+        IconOption("tune", "Tune", "Controls"),
+        IconOption("settings", "Settings", "Controls"),
+        IconOption("schedule", "Schedule", "Controls"),
+        IconOption("refresh", "Refresh", "Controls"),
+        IconOption("check", "Check", "Controls"),
+        IconOption("close", "Close", "Controls"),
+        IconOption("home", "Home", "Navigation"),
+        IconOption("arrow_back", "Back", "Navigation"),
+        IconOption("expand_more", "Expand", "Navigation"),
+        IconOption("expand_less", "Collapse", "Navigation"),
+        IconOption("fullscreen", "Full", "Navigation"),
+        IconOption("screen_rotation", "Rotate", "Navigation"),
+        IconOption("notifications", "Alerts", "Device"),
+        IconOption("notifications_off", "Alerts off", "Device"),
+        IconOption("lock", "Lock", "Device"),
+        IconOption("screenshot", "Capture", "Device"),
+        IconOption("splitscreen", "Split", "Device"),
+        IconOption("flashlight_on", "Torch", "Device"),
+        IconOption("power_settings_new", "Power", "Device"),
+        IconOption("wifi", "Wi-Fi", "Device"),
+        IconOption("bluetooth", "Bluetooth", "Device"),
+        IconOption("graphic_eq", "Playing", "Media"),
+        IconOption("volume_up", "Vol up", "Media"),
+        IconOption("volume_down", "Vol down", "Media"),
+        IconOption("volume_off", "Mute", "Media"),
+        IconOption("play_arrow", "Play", "Media"),
+        IconOption("skip_next", "Next track", "Media"),
+        IconOption("skip_previous", "Previous track", "Media"),
+        IconOption("brightness_high", "Bright", "Display"),
+        IconOption("brightness_low", "Dim", "Display"),
+        IconOption("brightness_auto", "Auto brightness", "Display"),
+        IconOption("dark_mode", "Dark mode", "Display"),
+        IconOption("palette", "Palette", "Display"),
+        IconOption("apps", "Apps", "Apps"),
+        IconOption("dashboard", "Dashboard", "Apps"),
+        IconOption("layers", "Layers", "Apps"),
+        IconOption("filter_none", "Overview", "Apps"),
+        IconOption("search", "Search", "Misc"),
+        IconOption("link", "Link", "Misc"),
+        IconOption("info", "Info", "Misc"),
+        IconOption("edit", "Edit", "Misc"),
+        IconOption("add", "Add", "Misc"),
+    )
+
+    fun label(name: String): String =
+        catalog.firstOrNull { it.name == name }?.label ?: name
+
     fun glyph(name: String): String? =
         glyphs[name]?.let { String(Character.toChars(it)) }
 
