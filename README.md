@@ -30,6 +30,8 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Where it steps aside.** Choose apps where a handle is in the way and it hides while they are in front.
 
+**Landscape.** On a wide screen the bar becomes a left rail with icons and labels, and Home splits into the live fan beside the feature tiles — the same shape as the reference's tablet layout.
+
 **Practice.** A quiet stage that runs the real renderer and real hit-testing, but executes nothing.
 
 **Backup.** Slices, rings, handle, look and settings as one JSON file through the system picker.

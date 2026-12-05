@@ -8,8 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,16 +93,13 @@ fun SeekerRoot() {
             context.startActivity(Intent(context, PracticeActivity::class.java))
         }
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.bg),
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .statusBarsPadding(),
-            ) {
+            val landscape = maxWidth > maxHeight
+            val content: @Composable () -> Unit = {
                 Crossfade(
                     targetState = selected,
                     animationSpec = tween(Motion.quick),
@@ -118,12 +118,41 @@ fun SeekerRoot() {
                 }
             }
 
-            SeekerBottomBar(
-                selected = selected,
-                onSelect = { selected = it },
-                onPractice = startPractice,
-                modifier = Modifier.navigationBarsPadding(),
-            )
+            if (landscape) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    SeekerNavRail(
+                        selected = selected,
+                        onSelect = { selected = it },
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .statusBarsPadding()
+                            .navigationBarsPadding(),
+                    ) {
+                        content()
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .statusBarsPadding(),
+                    ) {
+                        content()
+                    }
+                    SeekerBottomBar(
+                        selected = selected,
+                        onSelect = { selected = it },
+                        onPractice = startPractice,
+                        modifier = Modifier.navigationBarsPadding(),
+                    )
+                }
+            }
         }
     }
 }
@@ -184,6 +213,51 @@ private fun SeekerBottomBar(
                 tint = colors.onAccentSoft,
                 modifier = Modifier.size(24.dp),
             )
+        }
+    }
+}
+
+/** Landscape navigation: a left rail with icons and labels, no bottom bar. */
+@Composable
+private fun SeekerNavRail(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Seeker.colors
+    Column(
+        modifier = modifier
+            .width(132.dp)
+            .background(colors.surfaceHigh)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Tabs.forEachIndexed { index, tab ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .then(if (index == selected) Modifier.background(colors.accentDeep) else Modifier)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = if (index == selected) colors.text else colors.textMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (index == selected) colors.text else colors.textMuted,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

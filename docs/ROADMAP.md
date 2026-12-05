@@ -292,6 +292,21 @@ visible half-circle. Device evidence: the same five-child Apps ring now draws
 Play or pause, All apps, Settings, Clock/Calculator and the settings gear, one
 per slice.
 
+## Reference follow-up — landscape layout · done, verified 2026-12-06
+
+The reference switches to a fixed left rail (icon over label) and widens each
+screen into a grid when the window is wider than it is tall. Seeker now chooses
+the shell from `BoxWithConstraints`: a 132 dp scrollable rail on the left in
+landscape, the existing bottom bar in portrait. Home splits into the live fan
+and the feature tiles side by side above 600 dp. The rail was tightened until
+all five items fit a 411 dp-high landscape window without scrolling.
+
+Device evidence: at 2340×1080 the rail showed Home, Slices, Look, Handle and
+Settings fully inside the window; Home placed the fan beside the Slices/Handle
+and Look/Practice tiles; Slices used the full content width. At font scale 1.3
+the rail still fitted all five labels and content scrolled without clipping.
+Restored portrait, font 1.0, auto-rotate on and two Seeker windows afterwards.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

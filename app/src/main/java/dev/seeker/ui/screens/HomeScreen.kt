@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -168,65 +169,85 @@ fun HomeScreen(
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val stageHeight = (screenHeight * 0.22f).coerceIn(130.dp, 220.dp)
 
-        PieStage(
-            slices = entries.map { it.toFanSlice() },
-            look = look,
-            height = stageHeight,
-            hoverIndex = entries.size / 2,
-        ) {
-            Button(
-                onClick = onPractice,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(Dimens.l)
-                    .height(52.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accentSoft,
-                    contentColor = colors.onAccentSoft,
-                ),
+        val stage: @Composable () -> Unit = {
+            PieStage(
+                slices = entries.map { it.toFanSlice() },
+                look = look,
+                height = stageHeight,
+                hoverIndex = entries.size / 2,
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Practice", style = MaterialTheme.typography.titleMedium)
+                Button(
+                    onClick = onPractice,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(Dimens.l)
+                        .height(52.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accentSoft,
+                        contentColor = colors.onAccentSoft,
+                    ),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Practice", style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
 
-        Spacer(Modifier.height(Dimens.l))
-
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
-                FeatureTile(
-                    title = "Slices",
-                    subtitle = "${entries.size} in the pie",
-                    icon = Icons.Filled.PieChart,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(1) },
-                )
-                FeatureTile(
-                    title = "Handle",
-                    subtitle = if (handle.side == HandleSide.LEFT) "Left edge" else "Right edge",
-                    icon = Icons.Filled.Gesture,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(3) },
-                )
+        val tiles: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+                    FeatureTile(
+                        title = "Slices",
+                        subtitle = "${entries.size} in the pie",
+                        icon = Icons.Filled.PieChart,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigate(1) },
+                    )
+                    FeatureTile(
+                        title = "Handle",
+                        subtitle = if (handle.side == HandleSide.LEFT) "Left edge" else "Right edge",
+                        icon = Icons.Filled.Gesture,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigate(3) },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
+                    FeatureTile(
+                        title = "Look",
+                        subtitle = look.theme.label(),
+                        icon = Icons.Filled.Palette,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigate(2) },
+                    )
+                    FeatureTile(
+                        title = "Practice",
+                        subtitle = "Try it safely",
+                        icon = Icons.Filled.PlayArrow,
+                        modifier = Modifier.weight(1f),
+                        onClick = onPractice,
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
-                FeatureTile(
-                    title = "Look",
-                    subtitle = look.theme.label(),
-                    icon = Icons.Filled.Palette,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(2) },
-                )
-                FeatureTile(
-                    title = "Practice",
-                    subtitle = "Try it safely",
-                    icon = Icons.Filled.PlayArrow,
-                    modifier = Modifier.weight(1f),
-                    onClick = onPractice,
-                )
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (maxWidth > 600.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+                ) {
+                    Box(Modifier.weight(1.2f)) { stage() }
+                    Box(Modifier.weight(1f)) { tiles() }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    stage()
+                    Spacer(Modifier.height(Dimens.l))
+                    tiles()
+                }
             }
         }
     }
