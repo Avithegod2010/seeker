@@ -535,6 +535,16 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
                 if (index >= 0) haptics.perform(HapticEvent.HOVER)
             }
 
+            // Sliding past the end of the child band reveals the extras layer
+            // immediately, the way the reference's app list overscrolls.
+            if (pageArmed && activeRing != null && view.pushedPastChildEnd(dx, dy)) {
+                pageDirection = 1
+                handler.removeCallbacks(pageTask)
+                handler.postDelayed(pageTask, 90L)
+                pageArmed = false
+                return
+            }
+
             // Bear down at either end of the Apps list to change layer. The last
             // child advances into all installed apps; a further hold advances a
             // page. Holding the first one walks back. Hold-to-fire stays off here.
@@ -831,6 +841,6 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     private companion object {
         const val TAG = "Seeker"
-        const val PAGE_DWELL_MS = 420L
+        const val PAGE_DWELL_MS = 180L
     }
 }

@@ -307,6 +307,19 @@ and Look/Practice tiles; Slices used the full content width. At font scale 1.3
 the rail still fitted all five labels and content scrolled without clipping.
 Restored portrait, font 1.0, auto-rotate on and two Seeker windows afterwards.
 
+## Extras on overscroll · done, verified 2026-12-06
+
+The reference reveals `All apps` when the finger keeps moving past the end of
+the chosen-app list. Seeker now detects that overscroll (`pushedPastChildEnd`:
+outside the child band near the far end of the arc) and opens the extras page in
+~90 ms, without a deliberate pause. The dwell fallback dropped from 420 ms to
+180 ms, so resting at the end also reveals it quickly.
+
+Device evidence: on the five-child Apps ring, sliding to the last child and
+pushing up past it changed the hub to `All apps 1/66` and drew the first page of
+app icons; the PAGE haptic fired. Releasing does not launch the child that landed
+under the finger. Portrait, font 1.0 and auto-rotate restored afterwards.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

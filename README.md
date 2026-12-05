@@ -12,7 +12,7 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Rings.** A slice can open a second fan instead of running an action. Apps, Actions, Now playing and Current app are built in, and you can build your own group. The child fan opens inside the parent at 62% of its radius, the parent dims to 35%, the hub becomes a back control, and resting in the hub for a moment brings the parent back. Five children per ring, one level deep.
 
-**All apps.** A ring can mix actions, apps and an All apps layer. Hold at the end of the list — or on the All apps button — and the fan becomes a paged view of every launchable app, seven per page. Hold at the first app to walk back a page, then to the chosen apps, then to the parent. A light chip above the pointed slice names what a lift would run; the hub names the layer.
+**All apps.** A ring can mix actions, apps and an All apps layer. Slide to the end of the list and push past it — or rest on it for a moment — and the fan becomes a paged view of every launchable app, seven per page. Hold at the first app to walk back a page, then to the chosen apps, then to the parent. A light chip above the pointed slice names what a lift would run; the hub names the layer.
 
 **Haptics.** Press, slice crossing, ring open, action fire, page change and cancel each have their own vibration rhythm, scaled by Light / Medium / Strength and switchable off. Devices without a vibrator fall back to the system's view feedback rather than pretending.
 

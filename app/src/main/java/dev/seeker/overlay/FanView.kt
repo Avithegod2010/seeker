@@ -763,6 +763,19 @@ class FanView(
         return ((90f - fanStart) / per).toInt().coerceIn(0, count - 1)
     }
 
+    /**
+     * True when the finger has slid past the far end of the child band. That is
+     * the "keep scrolling at the end" gesture that reveals the extras layer.
+     */
+    fun pushedPastChildEnd(dx: Float, dy: Float): Boolean {
+        if (ringCount <= 0) return false
+        val distance = kotlin.math.hypot(dx, dy)
+        if (distance < childOuterRadius() * 1.06f) return false
+        var angle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+        if (angle < 0f) angle += 360f
+        return angle >= fanStart + style.sweepDeg - 16f
+    }
+
     /** The hub is the back control at depth 1 and inert at depth 0. */
     fun inHub(dx: Float, dy: Float): Boolean =
         kotlin.math.hypot(dx, dy) < innerRadius()
