@@ -248,6 +248,20 @@ selected with `247°`, `80%` and `#4B33FF`. At font scale 1.3 the labels stayed 
 one line and the controls scrolled without clipping. Restored the preset tint to
 Ocean, font 1.0, auto-rotate on, two windows and the service enabled.
 
+## Reference follow-up — floating name pill · done, verified 2026-12-06
+
+The recording shows a light chip floating above the pointed slice with its name
+(`Recents`, `Apps ›`, `Brave`, `Play or pause`, `All apps`). REA confirmed the
+fan is drawn by a custom View whose `onDraw` delegates geometry to a helper
+(`com.piyush.pie.ui.widget.PiePreview.onDraw`, Evidence
+`ev_252a2496fc8f81d1b3e8c00a66407d6a6b8a628874c4b7a81f2a852907ed6275`).
+
+`FanView` now draws that pill above the hovered slice, using the slice or child
+label, clamped inside the fan window. Previews pin it to "Home", matching the
+reference cards. Device evidence: hovering Home on the right handle showed
+`Home` above the lit slice; with no hover no chip is drawn. The Home, Look and
+theme-card previews show the chip at rest.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

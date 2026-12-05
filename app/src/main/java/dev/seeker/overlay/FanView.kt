@@ -117,6 +117,17 @@ class FanView(
             invalidate()
         }
 
+    /**
+     * Floating pill above the pointed slice. Null follows the hovered slice;
+     * a string pins a label (previews show one at rest); blank hides it.
+     */
+    var labelText: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var side: HandleSide = HandleSide.RIGHT
         set(value) {
             if (field == value) return
@@ -170,6 +181,11 @@ class FanView(
     }
     private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
     private val bounds = RectF()
 
     private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -383,6 +399,70 @@ class FanView(
         }
 
         drawHub(canvas, hubX, sign, cy, innerBase, alpha)
+
+        drawPill(
+            canvas = canvas,
+            hubX = hubX,
+            sign = sign,
+            cy = cy,
+            innerBase = innerBase,
+            outerBase = if (depth == 1) base * childRadiusScale else base,
+            start = start,
+            sweep = total / (if (depth == 1) ringCount.coerceAtLeast(1) else sliceCount),
+            depth = depth,
+            alpha = alpha,
+        )
+    }
+
+    /** A light chip above the pointed slice, naming what a lift would run. */
+    private fun drawPill(
+        canvas: Canvas,
+        hubX: Float,
+        sign: Float,
+        cy: Float,
+        innerBase: Float,
+        outerBase: Float,
+        start: Float,
+        sweep: Float,
+        depth: Int,
+        alpha: Int,
+    ) {
+        val pinned = labelText
+        if (pinned == null && hovered < 0) return
+        val index = hovered.coerceAtLeast(0)
+        val text = when {
+            pinned != null -> pinned
+            depth == 1 -> ringSlices.getOrNull(index)?.label
+            else -> slices.getOrNull(index)?.label
+        }
+        if (text.isNullOrBlank() || alpha < 60) return
+
+        pillText.textSize = dp(12.5f)
+        val width = pillText.measureText(text) + dp(22f)
+        val height = dp(29f)
+        val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
+        val radius = (innerBase + outerBase) / 2f
+        var x = hubX + sign * radius * cos(angle).toFloat()
+        var y = cy + radius * sin(angle).toFloat() - dp(36f)
+        val viewW = this.width.toFloat()
+        val viewH = this.height.toFloat()
+        x = x.coerceIn(width / 2f + dp(4f), (viewW - width / 2f - dp(4f)).coerceAtLeast(width / 2f))
+        y = y.coerceIn(height / 2f + dp(4f), (viewH - height / 2f - dp(4f)).coerceAtLeast(height / 2f))
+
+        pill.color = Color.rgb(0xF3, 0xF0, 0xF8)
+        pill.alpha = alpha
+        canvas.drawRoundRect(
+            x - width / 2f,
+            y - height / 2f,
+            x + width / 2f,
+            y + height / 2f,
+            height / 2f,
+            height / 2f,
+            pill,
+        )
+        pillText.color = Color.rgb(0x21, 0x1C, 0x2B)
+        pillText.alpha = alpha
+        canvas.drawText(text, x, y + dp(4.5f), pillText)
     }
 
     private fun drawFan(

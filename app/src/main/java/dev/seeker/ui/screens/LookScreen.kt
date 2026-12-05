@@ -331,8 +331,9 @@ private fun LookPreview(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
             factory = { ctx ->
                 FanView(ctx, style, insetPx).apply {
                     slices = PreviewSlices
+                    labelText = "Home"
                     open = true
-                    setHover(2)
+                    setHover(0)
                 }
             },
             update = { view ->
@@ -417,8 +418,9 @@ private fun ThemeCard(
                 factory = { ctx ->
                     FanView(ctx, style, insetPx, hubTextScale = 0.72f).apply {
                         slices = PreviewSlices
+                        labelText = "Home"
                         open = true
-                        setHover(2)
+                        setHover(0)
                     }
                 },
                 update = { view ->
