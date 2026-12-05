@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
-import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.HandleConfigStore
 import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
@@ -26,11 +25,11 @@ class SeekerAccessibilityService : AccessibilityService() {
         val created = EdgeOverlay(this).also { it.attach() }
         overlay = created
 
-        // The overlay is a live view of the stored pie: edit slices in the app and
-        // the very next swipe uses them, with no restart.
+        // The overlay is a live view of the stored pie: edit slices or rings in
+        // the app and the very next swipe uses them, with no restart.
         scope.launch {
-            PieConfigStore(applicationContext).sliceIds.collect { ids ->
-                created.setSlices(ids.mapNotNull(ActionRegistry::find))
+            PieConfigStore(applicationContext).config.collect { config ->
+                created.setConfig(config)
             }
         }
 

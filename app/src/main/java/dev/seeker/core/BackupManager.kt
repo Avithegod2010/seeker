@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import dev.seeker.core.data.HandleConfigStore
 import dev.seeker.core.data.LookConfigStore
+import dev.seeker.core.data.PieCodec
 import dev.seeker.core.data.PieConfigStore
 import dev.seeker.core.data.SettingsStore
 import dev.seeker.core.model.AppSettings
@@ -13,6 +14,7 @@ import dev.seeker.core.model.HandleShape
 import dev.seeker.core.model.HandleSide
 import dev.seeker.core.model.HubContent
 import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.PieTint
 import dev.seeker.core.model.ThemeMode
@@ -30,14 +32,15 @@ object BackupManager {
 
     suspend fun export(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            val slices = PieConfigStore(context).sliceIds.first()
+            val pie = PieConfigStore(context).config.first()
             val handle = HandleConfigStore(context).config.first()
             val look = LookConfigStore(context).config.first()
             val settings = SettingsStore(context).settings.first()
 
             val root = JSONObject().apply {
-                put("version", 1)
-                put("slices", JSONArray(slices))
+                put("version", 2)
+                put("slices", JSONArray(pie.slices.map(PieCodec::encodeSlice)))
+                put("rings", JSONArray(PieCodec.encodeRings(pie.rings.values)))
                 put("handle", handle.toJson())
                 put("look", look.toJson())
                 put("settings", settings.toJson())
@@ -57,10 +60,21 @@ object BackupManager {
 
             val root = JSONObject(text)
 
-            val slices = root.optJSONArray("slices")?.let { array ->
+            val sliceTokens = root.optJSONArray("slices")?.let { array ->
                 (0 until array.length()).mapNotNull { array.optString(it) }
             }
-            if (slices != null) PieConfigStore(context).setSlices(slices)
+            val slices = sliceTokens?.mapNotNull(PieCodec::decodeSlice)
+            val rings = root.optJSONArray("rings")?.toString()?.let(PieCodec::decodeRings)
+
+            if (slices != null || rings != null) {
+                val current = PieConfigStore(context).config.first()
+                PieConfigStore(context).save(
+                    PieConfig(
+                        slices = slices ?: current.slices,
+                        rings = current.rings + (rings ?: emptyMap()),
+                    ),
+                )
+            }
 
             root.optJSONObject("handle")?.let {
                 HandleConfigStore(context).save(it.toHandle())

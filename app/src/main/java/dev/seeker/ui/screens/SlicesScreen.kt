@@ -3,14 +3,11 @@ package dev.seeker.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,29 +33,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
 import dev.seeker.core.model.LookConfig
-import dev.seeker.core.model.toStyle
-import dev.seeker.overlay.FanView
+import dev.seeker.core.model.PieConfig
+import dev.seeker.core.model.RingDef
+import dev.seeker.core.model.SliceContent
+import dev.seeker.core.model.entries
+import dev.seeker.core.model.toFanSlice
 import dev.seeker.ui.components.IconGlyph
+import dev.seeker.ui.components.PieStage
+import dev.seeker.ui.components.ReorderableColumn
 import dev.seeker.ui.components.ScreenScaffold
 import dev.seeker.ui.components.SeekerCard
+import dev.seeker.ui.sheets.RingEditorSheet
 import dev.seeker.ui.sheets.SlicePickerSheet
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
@@ -75,19 +69,39 @@ fun SlicesScreen() {
     val store = remember(context) { PieConfigStore(context) }
     val lookStore = remember(context) { LookConfigStore(context) }
     val look by lookStore.config.collectAsStateWithLifecycle(initialValue = LookConfig())
-    val storedIds by store.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
+    val stored by store.config.collectAsStateWithLifecycle(
+        initialValue = PieConfigStore.defaultConfig(),
+    )
 
-    var localIds by remember { mutableStateOf(storedIds) }
+    var local by remember { mutableStateOf(stored) }
     var draggingIndex by remember { mutableIntStateOf(-1) }
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var editingRingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Follow the store, except while a drag is in flight so the row cannot jump.
-    LaunchedEffect(storedIds) {
-        if (draggingIndex < 0) localIds = storedIds
+    LaunchedEffect(stored) {
+        if (draggingIndex < 0) local = stored
     }
 
-    val actions = remember(localIds) { localIds.mapNotNull { ActionRegistry.find(it) } }
-    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val entries = remember(local) { local.entries() }
     val colors = Seeker.colors
+
+    fun persist(next: PieConfig) {
+        local = next
+        scope.launch { store.save(next) }
+    }
+
+    fun createRing() {
+        val id = PieConfigStore.newRingId()
+        val ring = RingDef(id = id, label = "Ring", icon = "layers")
+        val next = local.copy(
+            slices = (local.slices + SliceContent.Ring(id)).take(PieConfigStore.MAX_SLICES),
+            rings = local.rings + (id to ring),
+        )
+        persist(next)
+        pickerOpen = false
+        editingRingId = id
+    }
 
     ScreenScaffold(
         title = "Slices",
@@ -95,7 +109,11 @@ fun SlicesScreen() {
     ) {
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val stageHeight = (screenHeight * 0.26f).coerceIn(150.dp, 250.dp)
-        PieStage(actions = actions, look = look, height = stageHeight)
+        PieStage(
+            slices = entries.map { it.toFanSlice() },
+            look = look,
+            height = stageHeight,
+        )
 
         Spacer(Modifier.height(Dimens.xl))
 
@@ -113,7 +131,7 @@ fun SlicesScreen() {
             )
             Spacer(Modifier.width(Dimens.s))
             Text(
-                text = "${actions.size} of ${PieConfigStore.MAX_SLICES}",
+                text = "${local.slices.size} of ${PieConfigStore.MAX_SLICES}",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textMuted,
                 maxLines = 1,
@@ -122,7 +140,7 @@ fun SlicesScreen() {
 
         Spacer(Modifier.height(Dimens.s))
 
-        if (actions.isEmpty()) {
+        if (local.slices.isEmpty()) {
             SeekerCard {
                 Text(
                     text = "No slices yet",
@@ -138,14 +156,42 @@ fun SlicesScreen() {
             }
         } else {
             SeekerCard(padding = 0.dp) {
-                ReorderableSliceList(
-                    ids = localIds,
+                ReorderableColumn(
+                    items = local.slices,
+                    rowHeight = RowHeight,
                     onDraggingChanged = { draggingIndex = it },
                     onReorder = { next ->
-                        localIds = next
-                        scope.launch { store.setSlices(next) }
+                        persist(local.copy(slices = next))
                     },
-                )
+                ) { index, content, dragging ->
+                    when (content) {
+                        is SliceContent.Single -> {
+                            val action = ActionRegistry.find(content.actionId)
+                            if (action != null) {
+                                SliceRow(action = action, dragging = dragging)
+                            }
+                        }
+
+                        is SliceContent.Ring -> {
+                            val ring = local.rings[content.id]
+                            if (ring != null) {
+                                RingRow(
+                                    ring = ring,
+                                    dragging = dragging,
+                                    onEdit = { editingRingId = ring.id },
+                                )
+                            }
+                        }
+                    }
+
+                    if (index != local.slices.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 68.dp),
+                            thickness = 1.dp,
+                            color = Seeker.colors.outline,
+                        )
+                    }
+                }
             }
         }
 
@@ -165,133 +211,23 @@ fun SlicesScreen() {
 
     if (pickerOpen) {
         SlicePickerSheet(
-            slices = localIds,
-            onChange = { next -> scope.launch { store.setSlices(next) } },
+            config = local,
+            onChange = ::persist,
+            onNewRing = ::createRing,
             onDismiss = { pickerOpen = false },
         )
     }
-}
 
-/**
- * The real renderer, inset slightly so the hub is not clipped by the card.
- */
-@Composable
-private fun PieStage(actions: List<Action>, look: LookConfig, height: androidx.compose.ui.unit.Dp = 268.dp) {
-    val colors = Seeker.colors
-    val density = LocalDensity.current
-    val shape = RoundedCornerShape(Radii.hero)
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(shape)
-            .background(Color(0xFF08070C))
-            .border(1.dp, colors.outline, shape),
-    ) {
-        val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.52f, maxHeight.toPx() * 0.46f) }
-        val style = look.toStyle(radiusPx, density.density)
-        val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 10.dp.toPx() }
-
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                FanView(ctx, style, insetPx).apply {
-                    open = true
-                    setHover(actions.size / 2)
-                }
+    val editingRing = editingRingId?.let { local.rings[it] }
+    if (editingRing != null) {
+        RingEditorSheet(
+            ring = editingRing,
+            onChange = { updated ->
+                local = local.copy(rings = local.rings + (updated.id to updated))
+                scope.launch { store.setRing(updated) }
             },
-            update = { view ->
-                view.slices = actions
-                view.style = look.toStyle(radiusPx, density.density)
-                view.open = true
-            },
+            onDismiss = { editingRingId = null },
         )
-    }
-}
-
-@Composable
-private fun ReorderableSliceList(
-    ids: List<String>,
-    onDraggingChanged: (Int) -> Unit,
-    onReorder: (List<String>) -> Unit,
-) {
-    val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
-    val rowHeightPx = with(density) { RowHeight.toPx() }
-
-    var local by remember { mutableStateOf(ids) }
-    var dragging by remember { mutableIntStateOf(-1) }
-    var offset by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(ids) {
-        if (dragging < 0) local = ids
-    }
-
-    Column {
-        local.forEachIndexed { index, id ->
-            val action = ActionRegistry.find(id) ?: return@forEachIndexed
-            val isDragging = index == dragging
-
-            Column(
-                modifier = Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer { translationY = if (isDragging) offset else 0f }
-                    .background(
-                        if (isDragging) Seeker.colors.surfaceHigh else Color.Transparent,
-                    )
-                    .pointerInput(local) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                dragging = index
-                                offset = 0f
-                                onDraggingChanged(index)
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                offset += amount.y
-
-                                val from = dragging
-                                if (from < 0) return@detectDragGesturesAfterLongPress
-
-                                if (offset > rowHeightPx / 2f && from < local.lastIndex) {
-                                    local = local.toMutableList().apply { add(from + 1, removeAt(from)) }
-                                    dragging = from + 1
-                                    offset -= rowHeightPx
-                                    onDraggingChanged(dragging)
-                                } else if (offset < -rowHeightPx / 2f && from > 0) {
-                                    local = local.toMutableList().apply { add(from - 1, removeAt(from)) }
-                                    dragging = from - 1
-                                    offset += rowHeightPx
-                                    onDraggingChanged(dragging)
-                                }
-                            },
-                            onDragEnd = {
-                                dragging = -1
-                                offset = 0f
-                                onDraggingChanged(-1)
-                                onReorder(local)
-                            },
-                            onDragCancel = {
-                                dragging = -1
-                                offset = 0f
-                                onDraggingChanged(-1)
-                                onReorder(local)
-                            },
-                        )
-                    },
-            ) {
-                SliceRow(action = action, dragging = isDragging)
-                if (index != local.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 68.dp),
-                        thickness = 1.dp,
-                        color = Seeker.colors.outline,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -330,6 +266,69 @@ private fun SliceRow(action: Action, dragging: Boolean) {
                 color = colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.Filled.DragHandle,
+            contentDescription = "Drag to reorder",
+            tint = colors.textMuted.copy(alpha = if (dragging) 1f else 0.7f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun RingRow(ring: RingDef, dragging: Boolean, onEdit: () -> Unit) {
+    val colors = Seeker.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(RowHeight)
+            .padding(horizontal = Dimens.l),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(Radii.chip))
+                .background(colors.accent.copy(alpha = if (dragging) 0.24f else 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconGlyph(ring.icon, size = 20.dp, tint = colors.accent)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = ring.label,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = when (ring.children.size) {
+                    0 -> "Ring · empty"
+                    1 -> "Ring · 1 button"
+                    else -> "Ring · ${ring.children.size} buttons"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(Radii.chip))
+                .background(colors.accent.copy(alpha = 0.16f))
+                .clickable(onClick = onEdit)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = "Edit",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accent,
             )
         }
         Icon(

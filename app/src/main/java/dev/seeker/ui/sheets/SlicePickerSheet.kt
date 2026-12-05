@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -42,32 +43,50 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.BasicTextField
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionCategory
 import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.model.PieConfig
+import dev.seeker.core.model.RingDef
+import dev.seeker.core.model.RingKind
+import dev.seeker.core.model.SliceContent
 import dev.seeker.ui.components.IconGlyph
-import dev.seeker.ui.components.SeekerCard
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
 
 /**
- * Searchable catalogue. Slices already in the pie are listed first and can be
- * removed; everything else can be added until the pie is full.
+ * Searchable catalogue of actions and rings. Slices already in the pie are
+ * listed first and can be removed; everything else can be added until the pie
+ * is full. A ring can be added more than once because the ring itself is stored
+ * on its own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlicePickerSheet(
-    slices: List<String>,
-    onChange: (List<String>) -> Unit,
+    config: PieConfig,
+    onChange: (PieConfig) -> Unit,
+    onNewRing: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Seeker.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by rememberSaveable { mutableStateOf("") }
-    val full = slices.size >= PieConfigStore.MAX_SLICES
+    val full = config.slices.size >= PieConfigStore.MAX_SLICES
+
+    val inPieRingIds = config.slices.mapNotNull { (it as? SliceContent.Ring)?.id }.toSet()
+
+    val ringsToAdd = config.rings.values
+        .filter { it.id !in inPieRingIds }
+        .filter { it.matches(query) }
+        .sortedWith(compareByDescending<RingDef> { it.builtIn }.thenBy { it.label })
+
+    val actionsToAdd = ActionRegistry.all
+        .filter { action ->
+            config.slices.none { it is SliceContent.Single && it.actionId == action.id }
+        }
+        .filter { it.matches(query) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -103,7 +122,7 @@ fun SlicePickerSheet(
                         text = if (full) {
                             "All ${PieConfigStore.MAX_SLICES} slices are in the pie"
                         } else {
-                            "${slices.size} of ${PieConfigStore.MAX_SLICES} in the pie"
+                            "${config.slices.size} of ${PieConfigStore.MAX_SLICES} in the pie"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textMuted,
@@ -130,31 +149,95 @@ fun SlicePickerSheet(
 
             Spacer(Modifier.height(Dimens.m))
 
-            val inPie = slices.mapIndexedNotNull { index, id ->
-                ActionRegistry.find(id)?.let { index to it }
-            }.filter { (_, action) -> query.isBlank() || action.matches(query) }
-
-            val others = ActionRegistry.all
-                .filter { query.isBlank() || it.matches(query) }
-                .filter { action -> slices.count { it == action.id } == 0 || query.isNotBlank() }
-
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Dimens.xxl),
             ) {
+                val inPie = config.slices.mapIndexedNotNull { index, content ->
+                    when (content) {
+                        is SliceContent.Single -> ActionRegistry.find(content.actionId)?.let {
+                            PieSlot(index, it.label, it.hint, it.icon, content)
+                        }
+                        is SliceContent.Ring -> config.rings[content.id]?.let {
+                            PieSlot(
+                                index = index,
+                                label = it.label,
+                                hint = ringHint(it),
+                                icon = it.icon,
+                                content = content,
+                            )
+                        }
+                    }
+                }.filter { it.matches(query) }
+
                 if (inPie.isNotEmpty()) {
                     item { SheetLabel(if (query.isBlank()) "In your pie" else "Matching slices") }
-                    items(inPie, key = { "in-${it.first}" }) { pair ->
-                        val (index, action) = pair
+                    items(inPie, key = { "in-${it.index}" }) { slot ->
                         PickerRow(
-                            action = action,
+                            label = slot.label,
+                            hint = slot.hint,
+                            icon = slot.icon,
+                            isRing = slot.content is SliceContent.Ring,
                             trailing = {
                                 CircleAction(
                                     glyph = "close",
                                     tint = colors.danger,
                                     enabled = true,
                                     onClick = {
-                                        onChange(slices.filterIndexed { i, _ -> i != index })
+                                        onChange(
+                                            config.copy(
+                                                slices = config.slices.filterIndexed { i, _ -> i != slot.index },
+                                            ),
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+
+                if (query.isBlank()) {
+                    item { SheetLabel("Rings") }
+
+                    item(key = "new-ring") {
+                        PickerRow(
+                            label = "New ring",
+                            hint = "Group up to ${PieConfigStore.MAX_CHILDREN} slices",
+                            icon = "add",
+                            isRing = true,
+                            trailing = {
+                                CircleAction(
+                                    glyph = "add",
+                                    tint = colors.accent,
+                                    enabled = !full,
+                                    onClick = { if (!full) onNewRing() },
+                                )
+                            },
+                        )
+                    }
+                }
+
+                if (ringsToAdd.isNotEmpty()) {
+                    if (query.isNotBlank()) item { SheetLabel("Rings") }
+                    items(ringsToAdd, key = { "r-${it.id}" }) { ring ->
+                        PickerRow(
+                            label = ring.label,
+                            hint = ringHint(ring),
+                            icon = ring.icon,
+                            isRing = true,
+                            trailing = {
+                                CircleAction(
+                                    glyph = "add",
+                                    tint = colors.accent,
+                                    enabled = !full,
+                                    onClick = {
+                                        if (!full) {
+                                            onChange(
+                                                config.copy(
+                                                    slices = config.slices + SliceContent.Ring(ring.id),
+                                                ),
+                                            )
+                                        }
                                     },
                                 )
                             },
@@ -164,43 +247,45 @@ fun SlicePickerSheet(
 
                 if (query.isBlank()) {
                     ActionCategory.entries.forEach { category ->
-                        val entries = others.filter { it.category == category }
+                        val entries = actionsToAdd.filter { it.category == category }
                         if (entries.isEmpty()) return@forEach
                         item(key = "h-${category.name}") { SheetLabel(category.label()) }
                         items(entries, key = { "a-${it.id}" }) { action ->
-                            PickerRow(
+                            ActionAddRow(
                                 action = action,
-                                trailing = {
-                                    CircleAction(
-                                        glyph = "add",
-                                        tint = colors.accent,
-                                        enabled = !full,
-                                        onClick = {
-                                            if (!full) onChange(slices + action.id)
-                                        },
-                                    )
+                                enabled = !full,
+                                onAdd = {
+                                    if (!full) {
+                                        onChange(
+                                            config.copy(
+                                                slices = config.slices + SliceContent.Single(action.id),
+                                            ),
+                                        )
+                                    }
                                 },
                             )
                         }
                     }
-                } else if (others.isNotEmpty()) {
-                    item { SheetLabel("Results") }
-                    items(others, key = { "s-${it.id}" }) { action ->
-                        PickerRow(
+                } else if (actionsToAdd.isNotEmpty()) {
+                    item { SheetLabel("Actions") }
+                    items(actionsToAdd, key = { "s-${it.id}" }) { action ->
+                        ActionAddRow(
                             action = action,
-                            trailing = {
-                                CircleAction(
-                                    glyph = "add",
-                                    tint = colors.accent,
-                                    enabled = !full,
-                                    onClick = { if (!full) onChange(slices + action.id) },
-                                )
+                            enabled = !full,
+                            onAdd = {
+                                if (!full) {
+                                    onChange(
+                                        config.copy(
+                                            slices = config.slices + SliceContent.Single(action.id),
+                                        ),
+                                    )
+                                }
                             },
                         )
                     }
                 }
 
-                if (inPie.isEmpty() && others.isEmpty()) {
+                if (inPie.isEmpty() && ringsToAdd.isEmpty() && actionsToAdd.isEmpty()) {
                     item {
                         Text(
                             text = "Nothing matches \"$query\"",
@@ -213,6 +298,35 @@ fun SlicePickerSheet(
             }
         }
     }
+}
+
+private data class PieSlot(
+    val index: Int,
+    val label: String,
+    val hint: String,
+    val icon: String,
+    val content: SliceContent,
+) {
+    fun matches(query: String): Boolean = queryMatches(query, label, hint)
+}
+
+@Composable
+private fun ActionAddRow(action: Action, enabled: Boolean, onAdd: () -> Unit) {
+    val colors = Seeker.colors
+    PickerRow(
+        label = action.label,
+        hint = action.hint,
+        icon = action.icon,
+        isRing = false,
+        trailing = {
+            CircleAction(
+                glyph = "add",
+                tint = colors.accent,
+                enabled = enabled,
+                onClick = { if (enabled) onAdd() },
+            )
+        },
+    )
 }
 
 @Composable
@@ -238,7 +352,7 @@ private fun SearchField(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Search actions",
+                    text = "Search actions and rings",
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textMuted,
                 )
@@ -277,7 +391,10 @@ private fun SheetLabel(text: String) {
 
 @Composable
 private fun PickerRow(
-    action: Action,
+    label: String,
+    hint: String,
+    icon: String,
+    isRing: Boolean,
     trailing: @Composable () -> Unit,
 ) {
     val colors = Seeker.colors
@@ -294,14 +411,14 @@ private fun PickerRow(
             modifier = Modifier
                 .size(42.dp)
                 .clip(RoundedCornerShape(Radii.chip))
-                .background(colors.surfaceHigh),
+                .background(if (isRing) colors.accent.copy(alpha = 0.14f) else colors.surfaceHigh),
             contentAlignment = Alignment.Center,
         ) {
-            IconGlyph(action.icon, size = 21.dp, tint = colors.accent)
+            IconGlyph(icon, size = 21.dp, tint = colors.accent)
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = action.label,
+                text = label,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.text,
                 maxLines = 1,
@@ -309,7 +426,7 @@ private fun PickerRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = action.hint,
+                text = hint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textMuted,
                 maxLines = 1,
@@ -344,10 +461,23 @@ private fun CircleAction(
     }
 }
 
-private fun Action.matches(query: String): Boolean {
-    val q = query.trim()
-    if (q.isEmpty()) return true
-    return label.contains(q, ignoreCase = true) || hint.contains(q, ignoreCase = true)
+private fun ringHint(ring: RingDef): String = when (ring.kind) {
+    RingKind.APPS -> "Apps ring · ${ring.children.size} of ${PieConfigStore.MAX_CHILDREN}"
+    RingKind.ACTIONS -> "Ring · ${ring.children.size} of ${PieConfigStore.MAX_CHILDREN} buttons"
+    RingKind.NOW_PLAYING -> "Now playing · media controls"
+    RingKind.CURRENT_APP -> "Current app · app controls"
+}
+
+private fun Action.matches(query: String): Boolean =
+    queryMatches(query, label, hint)
+
+private fun RingDef.matches(query: String): Boolean =
+    queryMatches(query, label, ringHint(this))
+
+private fun queryMatches(query: String, vararg fields: String): Boolean {
+    val value = query.trim()
+    if (value.isEmpty()) return true
+    return fields.any { it.contains(value, ignoreCase = true) }
 }
 
 private fun ActionCategory.label(): String = when (this) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Palette
@@ -50,7 +51,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.seeker.core.Setup
-import dev.seeker.core.action.ActionRegistry
 import dev.seeker.core.data.HandleConfigStore
 import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
@@ -58,6 +58,8 @@ import dev.seeker.core.model.HandleConfig
 import dev.seeker.core.model.HandleSide
 import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.PieTheme
+import dev.seeker.core.model.entries
+import dev.seeker.core.model.toFanSlice
 import dev.seeker.ui.components.IconBubble
 import dev.seeker.ui.components.PieStage
 import dev.seeker.ui.components.ScreenScaffold
@@ -78,6 +80,7 @@ fun HomeScreen(
     var accessibility by remember { mutableStateOf(Setup.accessibilityEnabled(context)) }
     var writeSettings by remember { mutableStateOf(Setup.canWriteSettings(context)) }
     var battery by remember { mutableStateOf(Setup.batteryUnrestricted(context)) }
+    var notificationAccess by remember { mutableStateOf(Setup.notificationAccess(context)) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -85,6 +88,7 @@ fun HomeScreen(
                 accessibility = Setup.accessibilityEnabled(context)
                 writeSettings = Setup.canWriteSettings(context)
                 battery = Setup.batteryUnrestricted(context)
+                notificationAccess = Setup.notificationAccess(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -95,11 +99,13 @@ fun HomeScreen(
     val handleStore = remember(context) { HandleConfigStore(context) }
     val lookStore = remember(context) { LookConfigStore(context) }
 
-    val ids by pieStore.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
+    val pie by pieStore.config.collectAsStateWithLifecycle(
+        initialValue = PieConfigStore.defaultConfig(),
+    )
     val handle by handleStore.config.collectAsStateWithLifecycle(initialValue = HandleConfig())
     val look by lookStore.config.collectAsStateWithLifecycle(initialValue = LookConfig())
 
-    val actions = remember(ids) { ids.mapNotNull { ActionRegistry.find(it) } }
+    val entries = remember(pie) { pie.entries() }
 
     ScreenScaffold(
         title = "Seeker",
@@ -114,7 +120,7 @@ fun HomeScreen(
             if (!accessibility) add(
                 SetupItem(
                     title = "Accessibility",
-                    subtitle = "Draws the handle and runs your slices",
+                    subtitle = "Draws the handle, runs slices, presses buttons you ask for",
                     icon = Icons.Filled.Accessibility,
                     required = true,
                     onClick = { Setup.openAccessibility(context) },
@@ -138,6 +144,15 @@ fun HomeScreen(
                     onClick = { Setup.openBatterySettings(context) },
                 ),
             )
+            if (!notificationAccess) add(
+                SetupItem(
+                    title = "Notification access",
+                    subtitle = "Unlocks the Now-playing ring and clearing notifications",
+                    icon = Icons.Filled.Notifications,
+                    required = false,
+                    onClick = { Setup.openNotificationAccess(context) },
+                ),
+            )
         }
 
         if (missing.isNotEmpty()) {
@@ -154,10 +169,10 @@ fun HomeScreen(
         val stageHeight = (screenHeight * 0.22f).coerceIn(130.dp, 220.dp)
 
         PieStage(
-            actions = actions,
+            slices = entries.map { it.toFanSlice() },
             look = look,
             height = stageHeight,
-            hoverIndex = actions.size / 2,
+            hoverIndex = entries.size / 2,
         ) {
             Button(
                 onClick = onPractice,
@@ -184,7 +199,7 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
                 FeatureTile(
                     title = "Slices",
-                    subtitle = "${actions.size} in the pie",
+                    subtitle = "${entries.size} in the pie",
                     icon = Icons.Filled.PieChart,
                     modifier = Modifier.weight(1f),
                     onClick = { onNavigate(1) },

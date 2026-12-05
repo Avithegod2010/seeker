@@ -152,6 +152,30 @@ object ActionRegistry {
             category = ActionCategory.MEDIA,
         ),
         Action(
+            id = "media_play_pause",
+            label = "Media play/pause",
+            hint = "Controls the active media session",
+            icon = "play_arrow",
+            category = ActionCategory.MEDIA,
+            capability = Capability.NOTIFICATION_LISTENER,
+        ),
+        Action(
+            id = "media_next",
+            label = "Media next",
+            hint = "Next track in the active session",
+            icon = "skip_next",
+            category = ActionCategory.MEDIA,
+            capability = Capability.NOTIFICATION_LISTENER,
+        ),
+        Action(
+            id = "media_previous",
+            label = "Media previous",
+            hint = "Previous track in the active session",
+            icon = "skip_previous",
+            category = ActionCategory.MEDIA,
+            capability = Capability.NOTIFICATION_LISTENER,
+        ),
+        Action(
             id = "apps",
             label = "Apps",
             hint = "Opens your app drawer",
@@ -179,6 +203,27 @@ object ActionRegistry {
             icon = "notifications_off",
             category = ActionCategory.DEVICE,
             capability = Capability.NOTIFICATION_LISTENER,
+        ),
+        Action(
+            id = "app_force_stop",
+            label = "Force stop",
+            hint = "Stops the app in front, after you confirm",
+            icon = "close",
+            category = ActionCategory.APPS,
+        ),
+        Action(
+            id = "app_info",
+            label = "App info",
+            hint = "Settings for the app in front",
+            icon = "info",
+            category = ActionCategory.APPS,
+        ),
+        Action(
+            id = "app_notifications",
+            label = "App notifications",
+            hint = "Notification settings for the app in front",
+            icon = "notifications",
+            category = ActionCategory.APPS,
         ),
     )
 

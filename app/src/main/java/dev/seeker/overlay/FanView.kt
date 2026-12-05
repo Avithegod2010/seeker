@@ -2,17 +2,19 @@ package dev.seeker.overlay
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import dev.seeker.core.action.Action
+import dev.seeker.core.model.FanSlice
 import dev.seeker.core.model.HubContent
 import dev.seeker.core.model.HandleSide
 import dev.seeker.core.model.PieStyle
@@ -26,8 +28,10 @@ import kotlin.math.sin
 /**
  * The fan. Visual only: it lives in a non-touchable window and never handles input.
  *
- * All appearance comes from [PieStyle], which both the overlay and the Look screen
- * derive, so the theme you pick is the theme you get.
+ * A ring opens a second fan in this same view, at [childRadiusScale] of the
+ * parent radius, over the same arc and hub. The parent is dimmed as one layer
+ * (not one alpha pass per slice), and the hub turns into a back control only at
+ * depth 1.
  */
 class FanView(
     context: Context,
@@ -50,13 +54,49 @@ class FanView(
     private val gapDeg = 1.1f
     private val fanStart = 62f
 
+    /**
+     * Ring geometry, declared together and never inline: the child fan keeps
+     * the parent's inner radius (so the hub is the boundary), and its outer
+     * radius is this share of the parent's.
+     */
+    private val childRadiusScale = 0.62f
+    private val childIconScale = 0.74f
+    private val parentDimAlpha = 0.35f
+    private val ringDotRadiusDp = 1.7f
+
     private var sliceCount = 5
 
-    /** Slices to draw; empty until the configuration layer provides content. */
-    var slices: List<Action> = emptyList()
+    /** Top-level slices to draw; empty until the configuration layer provides content. */
+    var slices: List<FanSlice> = emptyList()
         set(value) {
             field = value
-            sliceCount = value.size.coerceIn(1, 7)
+            sliceCount = if (value.isEmpty()) 5 else value.size.coerceIn(1, 7)
+            invalidate()
+        }
+
+    private var ringCount = 0
+
+    /** Children of the open ring. Empty at depth 0. */
+    var ringSlices: List<FanSlice> = emptyList()
+        set(value) {
+            field = value
+            ringCount = value.size
+            invalidate()
+        }
+
+    /** 0 = top level, 1 = inside a ring. */
+    var ringDepth: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** The parent slice that opened the ring, kept highlighted at depth 1. */
+    var ringAnchor: Int = -1
+        set(value) {
+            if (field == value) return
+            field = value
             invalidate()
         }
 
@@ -106,6 +146,7 @@ class FanView(
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(0xF2, 0xEF, 0xF7)
@@ -120,7 +161,9 @@ class FanView(
     }
 
     private val iconPaint: Paint by lazy { AppIcons.paint(context, dp(30f), Color.WHITE) }
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mirror = Matrix()
+    private val appIconCache = HashMap<String, Bitmap?>()
 
     private var clock = ""
     private var date = ""
@@ -137,6 +180,10 @@ class FanView(
                 refreshClock()
                 openAnimator.interpolator = DecelerateInterpolator(2.2f)
             } else {
+                // Never leave a ring half-open behind a dismissed fan.
+                ringDepth = 0
+                ringSlices = emptyList()
+                ringAnchor = -1
                 openAnimator.interpolator = AccelerateInterpolator(1.6f)
             }
             openAnimator.cancel()
@@ -187,6 +234,16 @@ class FanView(
         hoverAnimator.start()
     }
 
+    /** Drops the highlight without animating, so the child fan never inherits
+     *  a parent's previous hover index. */
+    fun clearHover() {
+        hoverAnimator.cancel()
+        hovered = -1
+        previousHovered = -1
+        hoverProgress = 0f
+        invalidate()
+    }
+
     override fun onDetachedFromWindow() {
         openAnimator.cancel()
         hoverAnimator.cancel()
@@ -216,23 +273,95 @@ class FanView(
         val spread = 0.86f + 0.14f * openProgress
         val total = fanTotal * spread
         val start = fanStart + (fanTotal - total) / 2f
-        val sweep = total / sliceCount
 
         val base = style.radiusPx * (0.90f + 0.10f * openProgress)
-        val outerBase = base
         val innerBase = base * style.holeRatio
         val alpha = (255 * openProgress).roundToInt().coerceIn(0, 255)
+        val depth = if (ringDepth == 1 && ringSlices.isNotEmpty()) 1 else 0
+
+        if (depth == 1) {
+            // One layer for the whole parent fan: 35% opacity, not 12 alpha passes.
+            canvas.saveLayerAlpha(
+                0f,
+                0f,
+                width.toFloat(),
+                height.toFloat(),
+                (255 * parentDimAlpha).roundToInt(),
+            )
+        }
+
+        drawFan(
+            canvas = canvas,
+            list = slices,
+            count = sliceCount,
+            hubX = hubX,
+            sign = sign,
+            cy = cy,
+            outerBase = base,
+            innerBase = innerBase,
+            start = start,
+            sweep = total / sliceCount,
+            alpha = alpha,
+            hoverIndex = if (depth == 1) -1 else hovered,
+            anchorIndex = if (depth == 1) ringAnchor else -1,
+            iconScale = 1f,
+            child = false,
+        )
+
+        if (depth == 1) canvas.restore()
+
+        if (depth == 1) {
+            drawFan(
+                canvas = canvas,
+                list = ringSlices,
+                count = ringCount,
+                hubX = hubX,
+                sign = sign,
+                cy = cy,
+                outerBase = base * childRadiusScale,
+                innerBase = innerBase,
+                start = start,
+                sweep = total / ringCount.coerceAtLeast(1),
+                alpha = alpha,
+                hoverIndex = hovered,
+                anchorIndex = -1,
+                iconScale = childIconScale,
+                child = true,
+            )
+        }
+
+        drawHub(canvas, hubX, sign, cy, innerBase, alpha)
+    }
+
+    private fun drawFan(
+        canvas: Canvas,
+        list: List<FanSlice>,
+        count: Int,
+        hubX: Float,
+        sign: Float,
+        cy: Float,
+        outerBase: Float,
+        innerBase: Float,
+        start: Float,
+        sweep: Float,
+        alpha: Int,
+        hoverIndex: Int,
+        anchorIndex: Int,
+        iconScale: Float,
+        child: Boolean,
+    ) {
+        if (count <= 0) return
         val palette = style.palette
 
-        for (index in 0 until sliceCount) {
-            val growth = growthOf(index)
+        for (index in 0 until count) {
+            val growth = growthOf(index, hoverIndex, anchorIndex)
             val outer = outerBase * (1f + 0.055f * growth)
             val inner = innerBase * (1f - 0.05f * growth)
             val gap = gapDeg * (1f - 0.55f * growth)
 
             PieGeometry.slice(
                 path = path,
-                cx = buildCx,
+                cx = hubX,
                 cy = cy,
                 outer = outer,
                 inner = inner,
@@ -240,9 +369,10 @@ class FanView(
                 endDeg = start + (index + 1) * sweep - gap,
                 corner = style.cornerPx,
             )
-            if (left) path.transform(mirror)
+            if (sign < 0f) path.transform(mirror)
 
-            val chosen = index == hovered || (index == previousHovered && growth > 0.5f)
+            val chosen = index == hoverIndex || (index == previousHovered && growth > 0.5f) ||
+                index == anchorIndex
 
             if (style.glass) {
                 fill.color = if (chosen) palette.selected else palette.slice
@@ -259,12 +389,13 @@ class FanView(
             }
         }
 
-        drawIcons(canvas, hubX, sign, cy, innerBase, outerBase, start, sweep, alpha)
-        drawHub(canvas, hubX, sign, cy, innerBase, alpha)
+        drawIcons(canvas, list, count, hubX, sign, cy, innerBase, outerBase, start, sweep, alpha, hoverIndex, anchorIndex, iconScale, child)
     }
 
     private fun drawIcons(
         canvas: Canvas,
+        list: List<FanSlice>,
+        count: Int,
         hubX: Float,
         sign: Float,
         cy: Float,
@@ -273,24 +404,84 @@ class FanView(
         start: Float,
         sweep: Float,
         alpha: Int,
+        hoverIndex: Int,
+        anchorIndex: Int,
+        iconScale: Float,
+        child: Boolean,
     ) {
-        if (slices.isEmpty()) return
+        if (list.isEmpty()) return
 
         val palette = style.palette
         val midRadius = (innerBase + outerBase) / 2f
 
-        for (index in slices.indices) {
-            val glyph = AppIcons.glyph(slices[index].icon) ?: continue
-            val growth = growthOf(index)
+        for (index in list.indices) {
+            val slice = list[index]
+            val growth = growthOf(index, hoverIndex, anchorIndex)
             val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
             val x = hubX + sign * midRadius * cos(angle).toFloat()
             val y = cy + midRadius * sin(angle).toFloat()
+            val size = style.iconPx * iconScale * (1f + 0.10f * growth)
 
-            iconPaint.textSize = style.iconPx * (1f + 0.10f * growth)
-            iconPaint.color = blend(palette.iconIdle, palette.iconSelected, growth)
-            iconPaint.alpha = alpha
-            canvas.drawText(glyph, x, y + iconPaint.textSize * 0.36f, iconPaint)
+            val packageName = slice.appPackage
+            if (packageName != null) {
+                drawAppIcon(canvas, packageName, x, y, size, alpha, palette.iconIdle)
+            } else {
+                val glyph = AppIcons.glyph(slice.icon) ?: continue
+                iconPaint.textSize = size
+                iconPaint.color = blend(palette.iconIdle, palette.iconSelected, growth)
+                iconPaint.alpha = alpha
+                canvas.drawText(glyph, x, y + size * 0.36f, iconPaint)
+            }
+
+            if (!child && slice.isRing) {
+                dot.color = withAlpha(palette.iconIdle, (alpha * 0.72f).toInt())
+                canvas.drawCircle(x, y + size * 0.56f, dp(ringDotRadiusDp), dot)
+            }
         }
+    }
+
+    private fun drawAppIcon(
+        canvas: Canvas,
+        packageName: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        alpha: Int,
+        fallback: Int,
+    ) {
+        val bitmap = loadAppIcon(packageName)
+        if (bitmap == null) {
+            val glyph = AppIcons.glyph("apps") ?: return
+            iconPaint.textSize = size
+            iconPaint.color = fallback
+            iconPaint.alpha = alpha
+            canvas.drawText(glyph, x, y + size * 0.36f, iconPaint)
+            return
+        }
+
+        bitmapPaint.alpha = alpha
+        val half = size * 0.54f
+        canvas.drawBitmap(
+            bitmap,
+            null,
+            RectF(x - half, y - half, x + half, y + half),
+            bitmapPaint,
+        )
+    }
+
+    private fun loadAppIcon(packageName: String): Bitmap? {
+        if (appIconCache.containsKey(packageName)) return appIconCache[packageName]
+        val bitmap = runCatching {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val size = (style.iconPx * 2f).toInt().coerceIn(64, 192)
+            val target = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(target)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            target
+        }.getOrNull()
+        appIconCache[packageName] = bitmap
+        return bitmap
     }
 
     private fun drawHub(canvas: Canvas, hubX: Float, sign: Float, cy: Float, innerBase: Float, alpha: Int) {
@@ -304,6 +495,18 @@ class FanView(
         ring.alpha = (alpha * 0.6f).roundToInt()
         ring.strokeWidth = dp(1.2f)
         canvas.drawCircle(hubX, cy, innerBase * 0.97f, ring)
+
+        // At depth 1 the hub is the way back, so it says so instead of showing
+        // a clock that cannot be read mid-gesture.
+        if (ringDepth == 1 && ringSlices.isNotEmpty()) {
+            val glyph = AppIcons.glyph("arrow_back") ?: return
+            val size = style.iconPx * 0.74f
+            iconPaint.textSize = size
+            iconPaint.color = palette.iconIdle
+            iconPaint.alpha = alpha
+            canvas.drawText(glyph, hubX - sign * innerBase * 0.46f, cy + size * 0.36f, iconPaint)
+            return
+        }
 
         if (style.centre == HubContent.NONE) {
             drawDot(canvas, hubX, cy, alpha, palette)
@@ -338,9 +541,10 @@ class FanView(
         canvas.drawCircle(hubX - dp(2f), cy, dp(2.5f), fill)
     }
 
-    private fun growthOf(index: Int): Float = when (index) {
-        hovered -> hoverProgress
-        previousHovered -> 1f - hoverProgress
+    private fun growthOf(index: Int, hoverIndex: Int, anchorIndex: Int): Float = when {
+        anchorIndex >= 0 && index == anchorIndex -> 1f
+        index == hoverIndex -> hoverProgress
+        index == previousHovered -> 1f - hoverProgress
         else -> 0f
     }
 
@@ -348,29 +552,57 @@ class FanView(
      * Hit testing and content
      * --------------------------------------------------------------------------------------- */
 
-    fun hitTest(dx: Float, dy: Float): Int =
-        PieGeometry.angularIndex(
+    private fun innerRadius(): Float = style.radiusPx * style.holeRatio
+
+    private fun childOuterRadius(): Float = style.radiusPx * childRadiusScale
+
+    /** The hub is the back control at depth 1 and inert at depth 0. */
+    fun inHub(dx: Float, dy: Float): Boolean =
+        kotlin.math.hypot(dx, dy) < innerRadius()
+
+    fun hitTest(dx: Float, dy: Float): Int {
+        if (ringDepth == 1 && ringCount > 0) {
+            return PieGeometry.angularIndex(
+                dx = dx,
+                dy = dy,
+                inner = innerRadius(),
+                outer = childOuterRadius(),
+                startDeg = fanStart,
+                sweepDeg = style.sweepDeg,
+                count = ringCount,
+            )
+        }
+
+        return PieGeometry.angularIndex(
             dx = dx,
             dy = dy,
-            inner = style.radiusPx * style.holeRatio,
+            inner = innerRadius(),
             outer = style.radiusPx,
             startDeg = fanStart,
             sweepDeg = style.sweepDeg,
             count = sliceCount,
         )
+    }
 
     /**
      * Index to act on at release.
      *
-     * Inside the ring wins. A flick that overshoots the rim falls back to direction,
-     * so overshooting still lands. Anything inside the hub — the clock — selects
-     * nothing: lifting there closes the fan without running an action.
+     * At depth 1 only children count; the parent band is dimmed and inert, and
+     * its inner radius is the boundary. A flick past the whole fan still lands
+     * by direction, so overshooting remains usable.
      */
     fun selectIndex(dx: Float, dy: Float): Int {
         val strict = hitTest(dx, dy)
         if (strict >= 0) return strict
 
         val distance = kotlin.math.hypot(dx, dy)
+        if (ringDepth == 1 && ringCount > 0) {
+            if (distance <= style.radiusPx * 1.06f) return -1
+            return PieGeometry.angularIndexByAngle(
+                dx, dy, fanStart, style.sweepDeg, ringCount,
+            )
+        }
+
         val overshotRim = distance > style.radiusPx * 1.06f
         if (!overshotRim) return -1
 

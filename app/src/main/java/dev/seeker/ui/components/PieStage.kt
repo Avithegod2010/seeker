@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import dev.seeker.core.action.Action
+import dev.seeker.core.model.FanSlice
 import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.toStyle
 import dev.seeker.overlay.FanView
@@ -29,7 +29,7 @@ import dev.seeker.ui.theme.Seeker
  */
 @Composable
 fun PieStage(
-    actions: List<Action>,
+    slices: List<FanSlice>,
     look: LookConfig,
     modifier: Modifier = Modifier,
     height: Dp = 240.dp,
@@ -62,13 +62,13 @@ fun PieStage(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 FanView(ctx, style, insetPx).apply {
-                    this.slices = actions
+                    this.slices = slices
                     open = true
                     if (hoverIndex != null) setHover(hoverIndex)
                 }
             },
             update = { view ->
-                view.slices = actions
+                view.slices = slices
                 view.style = look.toStyle(radiusPx, density.density)
                 view.open = true
                 if (hoverIndex != null) view.setHover(hoverIndex)

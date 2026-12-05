@@ -14,14 +14,22 @@ import android.view.WindowManager
 import android.widget.Toast
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionDispatcher
-import dev.seeker.core.action.DefaultPie
+import dev.seeker.core.action.ActionRegistry
+import dev.seeker.core.data.PieConfigStore
+import dev.seeker.core.model.FanSlice
 import dev.seeker.core.model.HandleConfig
 import dev.seeker.core.model.HandleSide
 import dev.seeker.core.model.HapticStrength
 import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieConfig
+import dev.seeker.core.model.PieEntry
 import dev.seeker.core.model.PieStyle
 import dev.seeker.core.model.PieTheme
+import dev.seeker.core.model.RingDef
+import dev.seeker.core.model.RingKind
+import dev.seeker.core.model.entries
 import dev.seeker.core.model.paletteFor
+import dev.seeker.core.model.toFanSlice
 import dev.seeker.core.model.toStyle
 
 /**
@@ -32,6 +40,9 @@ import dev.seeker.core.model.toStyle
  * a second, non-touchable window that is always present and simply stops drawing
  * when closed, which means it can cover half the screen without swallowing a tap
  * meant for the app underneath.
+ *
+ * Rings are handled entirely inside this gesture and this fan window: hovering a
+ * ring opens its children in the same view at a smaller radius. Nothing resizes.
  */
 class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Listener {
 
@@ -63,18 +74,14 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var builtWidth = 0
     private var builtHeight = 0
 
-    private val slices = mutableListOf<Action>().apply { addAll(DefaultPie.slices) }
+    private var config: PieConfig = PieConfigStore.defaultConfig()
+    private var slices: List<PieEntry> = config.entries()
 
     /** Hold on one slice for this long and it fires without lifting. */
     private var holdDelayMs = 500L
 
-    private val holdTask = Runnable {
-        if (engaged && hovered >= 0) {
-            val index = hovered
-            closeGesture()
-            run(index)
-        }
-    }
+    /** Dwell in the hub before a ring steps back to its parent. */
+    private val hubDelayMs = 350L
 
     private var hovered = -1
     private var engaged = false
@@ -83,16 +90,40 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var foreground: String? = null
     private var hapticStrength = HapticStrength.MEDIUM
 
+    /* Ring gesture state. */
+    private var depth = 0
+    private var ringAnchor = -1
+    private var ringChildren: List<RingChild> = emptyList()
+    private var overHub = false
+    private var blockedAt = -1
+
+    private val appLabels = HashMap<String, String?>()
+
     private val dispatcher by lazy { ActionDispatcher(service) }
+
+    private val holdTask = Runnable {
+        if (engaged && depth == 0 && hovered >= 0) {
+            val action = slices.getOrNull(hovered)?.action ?: return@Runnable
+            closeGesture()
+            runAction(action)
+        }
+    }
+
+    private val hubTask = Runnable {
+        if (engaged && depth == 1) {
+            overHub = false
+            returnToParent()
+        }
+    }
 
     /* -----------------------------------------------------------------------------------------
      * Configuration
      * --------------------------------------------------------------------------------------- */
 
-    fun setSlices(value: List<Action>) {
-        slices.clear()
-        slices.addAll(value.take(7))
-        fan?.slices = slices.toList()
+    fun setConfig(value: PieConfig) {
+        config = value
+        slices = value.entries()
+        fan?.slices = slices.map { it.toFanSlice() }
     }
 
     /** Quick Settings tile and the Settings screen both drive this. */
@@ -112,6 +143,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     fun onForegroundChanged(packageName: String) {
         if (foreground == packageName) return
         foreground = packageName
+        dispatcher.foregroundPackage = packageName
         applyVisibility()
     }
 
@@ -130,7 +162,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         strip?.haptic = strength
     }
 
-    fun setHandle(value: HandleConfig) {        val previous = handleConfig
+    fun setHandle(value: HandleConfig) {
+        val previous = handleConfig
         handleConfig = value
 
         strip?.config = value
@@ -228,7 +261,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         if (!runCatching { windowManager.addView(stripView, stripLayout) }.isSuccess) return
 
         val fanView = FanView(service, style()).apply {
-            slices = this@EdgeOverlay.slices.toList()
+            slices = this@EdgeOverlay.slices.map { it.toFanSlice() }
             side = handleConfig.side
         }
         val fanLayout = baseParams(
@@ -259,6 +292,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     fun detach() {
         handler.removeCallbacks(rebuildTask)
         handler.removeCallbacks(holdTask)
+        handler.removeCallbacks(hubTask)
         if (listening) {
             runCatching { displayManager.unregisterDisplayListener(displayListener) }
             listening = false
@@ -277,6 +311,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         attached = false
         engaged = false
         hovered = -1
+        resetRing()
     }
 
     private fun baseParams(width: Int, height: Int): WindowManager.LayoutParams =
@@ -335,6 +370,8 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     override fun onPressStart(screenX: Float, screenY: Float) {
         engaged = true
         handler.removeCallbacks(holdTask)
+        handler.removeCallbacks(hubTask)
+        resetRing()
         strip?.setEngaged(true)
         setFanVisible(true)
         updateHover(screenX, screenY)
@@ -346,70 +383,261 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     override fun onPressEnd(screenX: Float, screenY: Float, cancelled: Boolean) {
         if (!engaged) return
-        engaged = false
-        handler.removeCallbacks(holdTask)
 
-        val index = if (cancelled) {
+        val wasDepth = depth
+        val children = ringChildren
+        val view = fan
+        val index = if (cancelled || view == null) {
             -1
         } else {
-            fan?.selectIndex(deltaX(screenX), screenY - centreY()) ?: -1
+            view.selectIndex(deltaX(screenX), screenY - centreY())
         }
-        hovered = -1
 
+        engaged = false
+        handler.removeCallbacks(holdTask)
+        handler.removeCallbacks(hubTask)
+        hovered = -1
         setFanVisible(false)
+        resetRing()
         strip?.setEngaged(false)
 
-        if (index >= 0) run(index)
+        if (wasDepth == 1) {
+            // Releasing in the hub (or anywhere off a child) runs nothing; the
+            // 350 ms dwell is how the parent comes back while the finger is down.
+            if (index >= 0) children.getOrNull(index)?.let(::runChild)
+            return
+        }
+
+        if (index >= 0) {
+            slices.getOrNull(index)?.action?.let(::runAction)
+        }
     }
 
     private fun closeGesture() {
         engaged = false
         handler.removeCallbacks(holdTask)
+        handler.removeCallbacks(hubTask)
         hovered = -1
         setFanVisible(false)
+        resetRing()
         strip?.setEngaged(false)
     }
 
-    private fun run(index: Int) {
-        val action = slices.getOrNull(index) ?: return
+    private fun resetRing() {
+        depth = 0
+        ringAnchor = -1
+        ringChildren = emptyList()
+        overHub = false
+        blockedAt = -1
+        fan?.apply {
+            ringDepth = 0
+            ringSlices = emptyList()
+            ringAnchor = -1
+        }
+    }
 
-        if (look.sound) {
-            runCatching {
-                audio.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+    private fun returnToParent() {
+        depth = 0
+        ringChildren = emptyList()
+        blockedAt = -1
+        fan?.apply {
+            ringDepth = 0
+            ringSlices = emptyList()
+            setHover(ringAnchor)
+        }
+        hovered = ringAnchor
+    }
+
+    private fun updateHover(screenX: Float, screenY: Float) {
+        val view = fan ?: return
+        val dx = deltaX(screenX)
+        val dy = screenY - centreY()
+
+        if (depth == 1) {
+            val hub = view.inHub(dx, dy)
+            if (hub != overHub) {
+                overHub = hub
+                handler.removeCallbacks(hubTask)
+                if (hub) handler.postDelayed(hubTask, hubDelayMs)
             }
+
+            // Hold-to-fire is deliberately off inside a ring: holding there must
+            // not fire a child you did not aim at.
+            handler.removeCallbacks(holdTask)
+
+            val index = view.hitTest(dx, dy)
+            if (index != hovered) {
+                hovered = index
+                view.setHover(index)
+                if (index >= 0) strip?.tick()
+            }
+            return
         }
 
+        val index = view.hitTest(dx, dy)
+        val hub = view.inHub(dx, dy)
+
+        // Just back from a ring: keep its slice lit while the finger is in the hub.
+        val shown = if (index < 0 && hub && ringAnchor >= 0) ringAnchor else index
+        if (shown != hovered) {
+            hovered = shown
+            view.setHover(shown)
+            if (shown >= 0) strip?.tick()
+        }
+
+        handler.removeCallbacks(holdTask)
+        val entry = slices.getOrNull(index)
+        if (engaged && entry?.action != null) {
+            handler.postDelayed(holdTask, holdDelayMs)
+        }
+
+        if (index < 0) {
+            if (!hub) blockedAt = -1
+            return
+        }
+
+        if (entry?.ring != null) {
+            if (index != blockedAt && !openRing(index, entry.ring)) {
+                blockedAt = index
+            }
+        } else {
+            blockedAt = -1
+            ringAnchor = -1
+        }
+    }
+
+    /**
+     * Opens a ring's children. Returns false when the group cannot honestly open
+     * (empty, no media session, no foreground app), so the caller can avoid
+     * re-toasting on every move.
+     */
+    private fun openRing(index: Int, ring: RingDef): Boolean {
+        val reason = ringBlockedReason(ring)
+        if (reason != null) {
+            toast(reason)
+            return false
+        }
+
+        val children = resolveChildren(ring)
+        if (children.isEmpty()) {
+            toast(
+                if (ring.kind == RingKind.APPS) {
+                    "No launchable apps in this ring"
+                } else {
+                    "This ring is empty"
+                },
+            )
+            return false
+        }
+
+        val view = fan ?: return false
+        depth = 1
+        ringAnchor = index
+        ringChildren = children
+        hovered = -1
+        overHub = false
+        handler.removeCallbacks(holdTask)
+
+        view.ringSlices = children.map { it.fanSlice() }
+        view.ringAnchor = index
+        view.ringDepth = 1
+        view.clearHover()
+        strip?.tick()
+        return true
+    }
+
+    private fun ringBlockedReason(ring: RingDef): String? = when (ring.kind) {
+        RingKind.APPS ->
+            if (ring.children.isEmpty()) "Add apps to this ring in Slices" else null
+
+        RingKind.ACTIONS ->
+            if (ring.children.isEmpty()) "This ring is empty" else null
+
+        RingKind.NOW_PLAYING ->
+            ActionRegistry.find("media_play_pause")?.let(dispatcher::reasonFor)
+
+        RingKind.CURRENT_APP ->
+            if (foreground == null) "No app in front yet" else null
+    }
+
+    private fun resolveChildren(ring: RingDef): List<RingChild> = when (ring.kind) {
+        RingKind.APPS -> ring.children.mapNotNull { packageName ->
+            val label = appLabel(packageName) ?: return@mapNotNull null
+            RingChild(label = label, icon = "apps", packageName = packageName)
+        }
+
+        else -> ring.children.mapNotNull { actionId ->
+            ActionRegistry.find(actionId)?.let { action ->
+                RingChild(label = action.label, icon = action.icon, action = action)
+            }
+        }
+    }
+
+    private fun appLabel(packageName: String): String? {
+        if (appLabels.containsKey(packageName)) return appLabels[packageName]
+        val label = runCatching {
+            val manager = service.packageManager
+            val info = manager.getApplicationInfo(packageName, 0)
+            manager.getApplicationLabel(info).toString()
+        }.getOrNull()
+        appLabels[packageName] = label
+        return label
+    }
+
+    private fun runAction(action: Action) {
+        playClick()
+
         if (!dispatcher.canRun(action)) {
-            Log.w(TAG, "cannot run ${action.id}: ${action.capability}")
-            Toast.makeText(
-                service,
-                "${action.label} needs a permission Seeker does not have yet",
-                Toast.LENGTH_SHORT,
-            ).show()
+            toast(
+                dispatcher.reasonFor(action)
+                    ?: "${action.label} needs a permission Seeker does not have yet",
+            )
             return
         }
 
         if (!dispatcher.perform(action)) {
             Log.w(TAG, "action failed: ${action.id}")
-            Toast.makeText(service, "Couldn't run ${action.label}", Toast.LENGTH_SHORT).show()
+            toast(dispatcher.reasonFor(action) ?: "Couldn't run ${action.label}")
         }
     }
 
-    private fun updateHover(screenX: Float, screenY: Float) {
-        val view = fan ?: return
-        val index = view.hitTest(deltaX(screenX), screenY - centreY())
-        if (index != hovered && index >= 0) strip?.tick()
-        hovered = index
-        view.setHover(index)
+    private fun runChild(child: RingChild) {
+        playClick()
 
-        handler.removeCallbacks(holdTask)
-        if (engaged && index >= 0) {
-            handler.postDelayed(holdTask, holdDelayMs)
+        if (child.packageName != null) {
+            if (!dispatcher.openPackage(child.packageName)) {
+                toast("Couldn't open ${child.label}")
+            }
+            return
         }
+
+        child.action?.let(::runAction)
+    }
+
+    private fun playClick() {
+        if (!look.sound) return
+        runCatching { audio.playSoundEffect(android.view.SoundEffectConstants.CLICK) }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(service, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun setFanVisible(visible: Boolean) {
         fan?.open = visible
+    }
+
+    private data class RingChild(
+        val label: String,
+        val icon: String,
+        val action: Action? = null,
+        val packageName: String? = null,
+    ) {
+        fun fanSlice(): FanSlice = FanSlice(
+            label = label,
+            icon = icon,
+            appPackage = packageName,
+        )
     }
 
     private companion object {

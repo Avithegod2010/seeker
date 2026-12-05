@@ -45,6 +45,8 @@ import dev.seeker.core.data.HandleConfigStore
 import dev.seeker.core.data.LookConfigStore
 import dev.seeker.core.data.PieConfigStore
 import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.entries
+import dev.seeker.core.model.toFanSlice
 import dev.seeker.core.model.toStyle
 import dev.seeker.overlay.FanView
 import dev.seeker.ui.theme.Seeker
@@ -80,8 +82,11 @@ private fun PracticeScreen(onExit: () -> Unit) {
 
     val look by lookStore.config.collectAsStateWithLifecycle(initialValue = LookConfig())
     val handle by handleStore.config.collectAsStateWithLifecycle(initialValue = dev.seeker.core.model.HandleConfig())
-    val ids by pieStore.sliceIds.collectAsStateWithLifecycle(initialValue = PieConfigStore.DEFAULT)
-    val actions = remember(ids) { ids.mapNotNull { dev.seeker.core.action.ActionRegistry.find(it) } }
+    val pie by pieStore.config.collectAsStateWithLifecycle(
+        initialValue = PieConfigStore.defaultConfig(),
+    )
+    val entries = remember(pie) { pie.entries() }
+    val slices = remember(entries) { entries.map { it.toFanSlice() } }
 
     var hovered by remember { mutableIntStateOf(-1) }
     var picked by remember { mutableIntStateOf(-1) }
@@ -101,7 +106,7 @@ private fun PracticeScreen(onExit: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 FanView(ctx, style).apply {
-                    slices = actions
+                    this.slices = slices
                     side = handle.side
                     practice = true
                     open = true
@@ -113,7 +118,7 @@ private fun PracticeScreen(onExit: () -> Unit) {
                 }
             },
             update = { view ->
-                view.slices = actions
+                view.slices = slices
                 view.side = handle.side
                 view.style = look.toStyle(widthPx, density.density)
             },
@@ -155,8 +160,8 @@ private fun PracticeScreen(onExit: () -> Unit) {
 
             Spacer(Modifier.weight(1f))
 
-            val label = actions.getOrNull(hovered)?.label
-                ?: actions.getOrNull(picked)?.label
+            val label = entries.getOrNull(hovered)?.label
+                ?: entries.getOrNull(picked)?.label
                 ?: "Swipe in and hold"
 
             Text(
@@ -168,7 +173,7 @@ private fun PracticeScreen(onExit: () -> Unit) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = actions.getOrNull(hovered)?.hint
+                text = entries.getOrNull(hovered)?.hint
                     ?: "Drag to a slice. Nothing runs here.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textMuted,

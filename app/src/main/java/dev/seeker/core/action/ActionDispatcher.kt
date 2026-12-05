@@ -1,27 +1,45 @@
 package dev.seeker.core.action
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+import dev.seeker.core.Setup
+import dev.seeker.overlay.MediaSessions
+import dev.seeker.overlay.SeekerNotificationListener
 
 /**
  * Runs one action. Everything here is a platform call with no UI of its own;
  * failures are reported back so the caller can explain them instead of
  * pretending something happened.
+ *
+ * The app-facing actions need to know which package is in front; the
+ * accessibility service feeds [foregroundPackage] from window-state events.
  */
 class ActionDispatcher(private val service: AccessibilityService) {
 
     private val audio: AudioManager = service.getSystemService(AudioManager::class.java)
     private val cameras: CameraManager = service.getSystemService(CameraManager::class.java)
+    private val media = MediaSessions(service)
+    private val handler = Handler(Looper.getMainLooper())
 
     private var torchOn = false
     private var torchId: String? = null
+
+    /** The package the user is looking at, kept current by the service. */
+    var foregroundPackage: String? = null
 
     fun perform(action: Action): Boolean = when (action.id) {
         "quick_settings" -> global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
@@ -49,6 +67,16 @@ class ActionDispatcher(private val service: AccessibilityService) {
         "next_track" -> mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
         "previous_track" -> mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
+        "media_play_pause" -> mediaAction { controller ->
+            if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                controller.transportControls.pause()
+            } else {
+                controller.transportControls.play()
+            }
+        }
+        "media_next" -> mediaAction { it.transportControls.skipToNext() }
+        "media_previous" -> mediaAction { it.transportControls.skipToPrevious() }
+
         "flashlight" -> toggleTorch()
         "brightness_up" -> nudgeBrightness(+28)
         "brightness_down" -> nudgeBrightness(-28)
@@ -57,8 +85,60 @@ class ActionDispatcher(private val service: AccessibilityService) {
         "apps" -> openApps()
         "web_search" -> openUrl("https://www.google.com/search")
 
+        "clear_notifications" -> SeekerNotificationListener.clearAll()
+
+        "app_force_stop" -> forceStopForeground()
+        "app_info" -> openForegroundSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        "app_notifications" -> openForegroundSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+
         else -> false
     }
+
+    /** Why an action cannot run, in words the UI can show. Null means ready. */
+    fun reasonFor(action: Action): String? = when {
+        action.id.startsWith("media_") && !Setup.notificationAccess(service) ->
+            "Now playing needs notification access"
+
+        action.id.startsWith("media_") && media.active() == null ->
+            "Nothing is playing"
+
+        action.id == "clear_notifications" && !Setup.notificationAccess(service) ->
+            "Clearing notifications needs notification access"
+
+        action.id.startsWith("app_") && foregroundPackage == null ->
+            "No app in front yet"
+
+        action.id == "app_force_stop" && !canReadWindows() ->
+            "Force stop needs screen reading, which is off"
+
+        else -> null
+    }
+
+    /** True when the permission this action needs is currently granted. */
+    fun canRun(action: Action): Boolean = when (action.capability) {
+        Capability.ACCESSIBILITY -> true
+        Capability.WRITE_SETTINGS -> Settings.System.canWrite(service)
+        Capability.NOTIFICATION_LISTENER -> Setup.notificationAccess(service)
+        Capability.PRIVILEGED -> false
+    }
+
+    fun hasTorch(): Boolean = runCatching {
+        cameras.cameraIdList.any {
+            cameras.getCameraCharacteristics(it)
+                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+    }.getOrDefault(false)
+
+    fun openPackage(packageName: String): Boolean = runCatching {
+        val intent = service.packageManager.getLaunchIntentForPackage(packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ?: return false
+        service.startActivity(intent)
+    }.isSuccess
+
+    /* -----------------------------------------------------------------------------------------
+     * Platform actions
+     * --------------------------------------------------------------------------------------- */
 
     private fun global(action: Int): Boolean =
         runCatching { service.performGlobalAction(action) }.getOrDefault(false)
@@ -76,6 +156,11 @@ class ActionDispatcher(private val service: AccessibilityService) {
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
     }.isSuccess
+
+    private fun mediaAction(block: (android.media.session.MediaController) -> Unit): Boolean {
+        val controller = media.active() ?: return false
+        return runCatching { block(controller) }.isSuccess
+    }
 
     private fun toggleTorch(): Boolean = runCatching {
         val id = torchId ?: cameras.cameraIdList.firstOrNull { candidate ->
@@ -128,24 +213,99 @@ class ActionDispatcher(private val service: AccessibilityService) {
     }.isSuccess
 
     private fun openUrl(url: String): Boolean = runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         service.startActivity(intent)
     }.isSuccess
 
-    /** True when the permission this action needs is currently granted. */
-    fun canRun(action: Action): Boolean = when (action.capability) {
-        Capability.ACCESSIBILITY -> true
-        Capability.WRITE_SETTINGS -> Settings.System.canWrite(service)
-        Capability.NOTIFICATION_LISTENER, Capability.PRIVILEGED -> false
+    /* -----------------------------------------------------------------------------------------
+     * Current-app actions
+     * --------------------------------------------------------------------------------------- */
+
+    private fun canReadWindows(): Boolean {
+        val info: AccessibilityServiceInfo = service.serviceInfo ?: return false
+        return info.canRetrieveWindowContent
     }
 
-    fun hasTorch(): Boolean = runCatching {
-        cameras.cameraIdList.any {
-            cameras.getCameraCharacteristics(it)
-                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    private fun openForegroundSettings(action: String): Boolean {
+        val pkg = foregroundPackage ?: return false
+        return runCatching {
+            val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+                intent.data = Uri.parse("package:$pkg")
+            } else {
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+            }
+            service.startActivity(intent)
+        }.isSuccess
+    }
+
+    /**
+     * Android has no public force-stop API. Seeker opens the app's own info
+     * screen and presses Force stop through the accessibility tree, including
+     * the confirmation dialog. If the OEM screen differs, the button is not
+     * invented: the user is told it could not be found.
+     */
+    private fun forceStopForeground(): Boolean {
+        val pkg = foregroundPackage ?: return false
+        if (!canReadWindows()) return false
+        if (pkg == service.packageName) {
+            toast("Seeker is the app in front")
+            return true
         }
-    }.getOrDefault(false)
+        if (!openForegroundSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) return false
+
+        clickByText(match = ::isForceStop, attempts = 14) { found ->
+            if (!found) {
+                toast("Couldn't find Force stop on this screen")
+                return@clickByText
+            }
+            clickByText(match = ::isConfirm, attempts = 10) { confirmed ->
+                if (!confirmed) toast("Force stop needs one more tap")
+            }
+        }
+        return true
+    }
+
+    private fun isForceStop(text: String): Boolean =
+        text.trim().lowercase().contains("force stop")
+
+    private fun isConfirm(text: String): Boolean {
+        val value = text.trim().lowercase()
+        return value == "ok" || value == "force stop" || value == "confirm"
+    }
+
+    /** Polls the active window because a settings screen is not instant. */
+    private fun clickByText(match: (String) -> Boolean, attempts: Int, then: (Boolean) -> Unit) {
+        if (attempts <= 0) {
+            then(false)
+            return
+        }
+        val root = runCatching { service.rootInActiveWindow }.getOrNull()
+        if (root != null && clickFirst(root, match, depth = 0)) {
+            then(true)
+            return
+        }
+        handler.postDelayed({ clickByText(match, attempts - 1, then) }, 200L)
+    }
+
+    private fun clickFirst(node: AccessibilityNodeInfo, match: (String) -> Boolean, depth: Int): Boolean {
+        if (depth > 24) return false
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        if (node.isClickable && (match(text) || match(description))) {
+            if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (child.isVisibleToUser && clickFirst(child, match, depth + 1)) return true
+        }
+        return false
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(service, message, Toast.LENGTH_SHORT).show()
+    }
 
     @Suppress("unused")
     private fun context(): Context = service
