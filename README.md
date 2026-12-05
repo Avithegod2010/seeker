@@ -2,11 +2,35 @@
 
 Edge controls for Android: swipe in from the side of the screen and a fan of slices opens under your thumb.
 
-Seeker is a clean-room reimplementation of the interaction model behind edge-pie launchers. It is built from scratch in Kotlin and Jetpack Compose, ships no ads, no accounts, no analytics and no network code, and is released under the MIT licence.
+Seeker is a clean-room reimplementation of the edge-pie interaction model, built from scratch in Kotlin and Jetpack Compose. No ads, no accounts, no analytics, no network permission. MIT licensed.
+
+![Seeker on a phone](docs/screenshot-home.png)
+
+## What it does
+
+**The pie.** Up to seven slices fanned from a point on the screen edge, with a 41% hub and rounded corners. The pointed slice grows, the previous one recedes, and a light tick marks each crossing. Lifting on a slice runs it; a flick that overshoots the rim still lands; lifting on the clock runs nothing.
+
+**24 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications. Each declares what it needs, so anything unavailable says so instead of failing silently.
+
+**Hold to fire.** Rest a slice for the configured delay and it runs without lifting.
+
+**Nine handle shapes.** Pill, three, beads, glow, drop, moon, tab, aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
+
+**Two themes.** Expressive (solid) and Glass (translucent slices with hairline rims). Tint, hole, corner radius, icon size, motion speed, pie size, edge fill, hub content and a click on fire. Dynamic colour takes the accent from the wallpaper.
+
+**Where it steps aside.** Choose apps where a handle is in the way and it hides while they are in front.
+
+**Practice.** A quiet stage that runs the real renderer and real hit-testing, but executes nothing.
+
+**Backup.** Slices, handle, look and settings as one JSON file through the system picker.
+
+## Design
+
+One permission draws and acts: the accessibility service hosts the overlay, performs global actions and knows the foreground app. One 400 KB icon font instead of dozens of vectors. Every preview in the app — Home, Slices, Look, the theme cards — is the overlay's own renderer, so the preview cannot drift from the product.
 
 ## Status
 
-Early. The plan is twelve parts; this repository is being built in public, one part at a time.
+Twelve planned parts; ten complete, polish and release hardening in progress.
 
 | Part | Scope | State |
 | --- | --- | --- |
@@ -20,13 +44,13 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 | 8 | Look: themes | done |
 | 9 | Home and first run | done |
 | 10 | Settings, reliability, backup | done |
-| 11 | Practice and polish | planned |
-| 12 | Release hardening | planned |
+| 11 | Practice and polish | in progress |
+| 12 | Release hardening | in progress |
 
 ## Requirements
 
 - JDK 17
-- Android SDK 36 (compile), device or emulator on Android 12L (API 32) or newer
+- Android SDK 36 (compile), device on Android 12L (API 32) or newer
 - Gradle 8.14.3, or use the wrapper
 
 ## Build
@@ -34,6 +58,15 @@ Early. The plan is twelve parts; this repository is being built in public, one p
 ```bash
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Release builds are signed only when a keystore is supplied, so nothing secret lives in the repository:
+
+```bash
+export SEEKER_KEYSTORE=/absolute/path/seeker-release.jks
+export SEEKER_KEYSTORE_PASSWORD=...
+export SEEKER_KEY_ALIAS=seeker
+./gradlew :app:assembleRelease
 ```
 
 ## Licence

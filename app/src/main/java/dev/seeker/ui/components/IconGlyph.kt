@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -40,7 +41,12 @@ fun IconGlyph(
     val glyph = AppIcons.glyph(name) ?: return
     val family = rememberIconFont()
 
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
             text = glyph,
             color = tint,

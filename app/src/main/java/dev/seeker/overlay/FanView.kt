@@ -140,6 +140,14 @@ class FanView(
                 openAnimator.interpolator = AccelerateInterpolator(1.6f)
             }
             openAnimator.cancel()
+
+            // Respect "remove animations" in system settings.
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                openProgress = if (value) 1f else 0f
+                invalidate()
+                return
+            }
+
             openAnimator.setFloatValues(openProgress, if (value) 1f else 0f)
             openAnimator.start()
         }
@@ -169,6 +177,12 @@ class FanView(
         previousHovered = hovered
         hovered = index
         hoverAnimator.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            hoverProgress = 1f
+            previousHovered = -1
+            invalidate()
+            return
+        }
         hoverAnimator.setFloatValues(0f, 1f)
         hoverAnimator.start()
     }

@@ -6,6 +6,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing is optional and never committed: supply the keystore through
+// environment variables, or the release build comes out unsigned.
+val seekerKeystore = System.getenv("SEEKER_KEYSTORE")?.let { file(it) }
+val seekerStorePassword = System.getenv("SEEKER_KEYSTORE_PASSWORD")
+val seekerKeyAlias = System.getenv("SEEKER_KEY_ALIAS") ?: "seeker"
+val seekerKeyPassword = System.getenv("SEEKER_KEY_PASSWORD") ?: seekerStorePassword
+
 android {
     namespace = "dev.seeker"
     compileSdk = 36
@@ -19,6 +26,17 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    signingConfigs {
+        if (seekerKeystore?.exists() == true && !seekerStorePassword.isNullOrBlank()) {
+            create("release") {
+                storeFile = seekerKeystore
+                storePassword = seekerStorePassword
+                keyAlias = seekerKeyAlias
+                keyPassword = seekerKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -27,6 +45,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
