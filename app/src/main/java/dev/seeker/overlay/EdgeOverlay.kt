@@ -24,11 +24,9 @@ import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.PieEntry
 import dev.seeker.core.model.PieStyle
-import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.RingDef
 import dev.seeker.core.model.RingKind
 import dev.seeker.core.model.entries
-import dev.seeker.core.model.paletteFor
 import dev.seeker.core.model.toFanSlice
 import dev.seeker.core.model.toStyle
 

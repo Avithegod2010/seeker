@@ -57,8 +57,8 @@ import dev.seeker.core.data.PieConfigStore
 import dev.seeker.core.model.HandleConfig
 import dev.seeker.core.model.HandleSide
 import dev.seeker.core.model.LookConfig
-import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.entries
+import dev.seeker.core.model.label
 import dev.seeker.core.model.toFanSlice
 import dev.seeker.ui.components.IconBubble
 import dev.seeker.ui.components.PieStage
@@ -215,7 +215,7 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
                 FeatureTile(
                     title = "Look",
-                    subtitle = if (look.theme == PieTheme.GLASS) "Glass" else "Expressive",
+                    subtitle = look.theme.label(),
                     icon = Icons.Filled.Palette,
                     modifier = Modifier.weight(1f),
                     onClick = { onNavigate(2) },

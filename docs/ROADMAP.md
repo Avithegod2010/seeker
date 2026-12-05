@@ -67,7 +67,8 @@ Non-negotiables: no network permission, no analytics, no accounts, MIT, private 
 | Picker | searchable, categories, add/remove, 7 cap |
 | Slices screen | drag reorder, persisted, real-renderer preview |
 | Handle screen | 8 shapes, side, length/thickness/height, colour, visibility, left mirror |
-| Look | Expressive + Glass, tint, hole, corners, icons, motion, pie size, edge fill, sound |
+| Look | six themes, live previews, surface, motion, pie size, edge fill, hub, sound |
+| Hub | clock, date, battery, next alarm, now playing, theme-aware contrast |
 | Home | setup checklist, real preview, practice stage |
 | Settings | pause switch, QS tile, theme mode, haptics, hold delay, per-app pause, backup |
 | Rings | nested fan, dimmed parent, hub back, child editor, persisted JSON |
@@ -110,6 +111,14 @@ Recents to the top and force-stopping/restarting the app, the editor still showe
 Recents, Home, Back. Decisions are recorded in `docs/rings.md` (layer dim, open
 on hover, hub lift behaviour, reference model, icon pencils).
 
+Follow-up fix (2026-12-05): the left handle appeared to open nothing. The slice
+paths were built at the hub (`x = 0`) and then mirrored around the view centre,
+which threw them to the far right of the window where they were clipped; only the
+independently positioned icons survived. Paths now build at the window edge
+(`pathCx = width`) and then mirror, while icons keep the mirrored hub/sign maths.
+The left fan now opens and runs slices exactly like the right one (verified with
+Expressive, Retro and Monolith).
+
 ## Step 2 — Built-in rings · done, verified 2026-12-05
 
 - **Apps ring**: five launchable apps, chosen with the existing app picker.
@@ -139,10 +148,22 @@ the player accepting a controller command while paused; this device's player
 pauses reliably but does not resume from a paused external controller, so the
 ring does not claim otherwise.
 
-## Step 3 — Hub content
+## Step 3 - Hub content · done, verified 2026-12-05
 
 Add Battery (`BatteryManager`), next Alarm (`AlarmManager`), Now playing. Renderer
 already switches on `HubContent`; extend the enum, the picker chips and the draw.
+
+Implementation: `HubContent` now has `BATTERY`, `ALARM` and `NOW_PLAYING` beside
+clock/date/none. The hub reads `BatteryManager.BATTERY_PROPERTY_CAPACITY`,
+`AlarmManager.nextAlarmClock` (normal `SET_ALARM` permission), and the active
+`MediaSession` title/artist through the existing guarded listener. Long track
+names are measured and ellipsized to the visible half of the hub. With no alarm
+the hub says "None"; with no session it says "No media". The centre chips wrap
+with `FlowRow`, so six options stay reachable at large font scales.
+
+Device evidence: with Monolith selected and the handle on the left, the hub drew
+`67% / Battery`, `Alone / Alan Walker` for the playing track, and `03:30 / Alarm`
+for the phone's next alarm. Switching back to Clock restored the time and date.
 
 ## Step 4 — Per-slice icon picker
 
@@ -209,3 +230,6 @@ Privacy per permission, bug report intent, changelog screen, first locale pass.
     actions read `rootInActiveWindow.packageName` at action time.
 11. Samsung's Force stop confirmation can take longer than two seconds to animate in;
     poll for the OK button for about five seconds, and say so if it is not found.
+12. A left-side fan must build its slice paths at the window edge (`cx = width`) and
+    then mirror around `width / 2`. Building at the hub (`cx = 0`) and mirroring
+    throws the slices outside the window; only the separately positioned icons show.

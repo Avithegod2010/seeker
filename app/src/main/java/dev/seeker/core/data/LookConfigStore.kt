@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.seeker.core.model.HubContent
 import dev.seeker.core.model.LookConfig
+import dev.seeker.core.model.PieMotion
 import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.PieTint
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,11 @@ class LookConfigStore(private val context: Context) {
                 centre = prefs[Centre]?.let { runCatching { HubContent.valueOf(it) }.getOrNull() }
                     ?: defaults.centre,
                 sound = prefs[Sound] ?: defaults.sound,
+                shadowPercent = prefs[Shadow] ?: defaults.shadowPercent,
+                bevel = prefs[Bevel] ?: defaults.bevel,
+                dimPercent = prefs[Dim] ?: defaults.dimPercent,
+                motionPreset = prefs[MotionPreset]?.let { runCatching { PieMotion.valueOf(it) }.getOrNull() }
+                    ?: defaults.motionPreset,
             )
         }
 
@@ -50,6 +56,10 @@ class LookConfigStore(private val context: Context) {
             prefs[FillEdge] = config.fillEdge
             prefs[Centre] = config.centre.name
             prefs[Sound] = config.sound
+            prefs[Shadow] = config.shadowPercent
+            prefs[Bevel] = config.bevel
+            prefs[Dim] = config.dimPercent
+            prefs[MotionPreset] = config.motionPreset.name
         }
     }
 
@@ -64,5 +74,9 @@ class LookConfigStore(private val context: Context) {
         val FillEdge = booleanPreferencesKey("look_fill_edge")
         val Centre = stringPreferencesKey("look_centre")
         val Sound = booleanPreferencesKey("look_sound")
+        val Shadow = intPreferencesKey("look_shadow")
+        val Bevel = booleanPreferencesKey("look_bevel")
+        val Dim = intPreferencesKey("look_dim")
+        val MotionPreset = stringPreferencesKey("look_motion_preset")
     }
 }

@@ -110,6 +110,10 @@ object BackupManager {
         put("fillEdge", fillEdge)
         put("centre", centre.name)
         put("sound", sound)
+        put("shadowPercent", shadowPercent)
+        put("bevel", bevel)
+        put("dimPercent", dimPercent)
+        put("motionPreset", motionPreset.name)
     }
 
     private fun AppSettings.toJson(): JSONObject = JSONObject().apply {
@@ -153,6 +157,12 @@ object BackupManager {
             centre = optString("centre").let { runCatching { HubContent.valueOf(it) }.getOrNull() }
                 ?: defaults.centre,
             sound = optBoolean("sound", defaults.sound),
+            shadowPercent = optInt("shadowPercent", defaults.shadowPercent),
+            bevel = optBoolean("bevel", defaults.bevel),
+            dimPercent = optInt("dimPercent", defaults.dimPercent),
+            motionPreset = optString("motionPreset")
+                .let { runCatching { dev.seeker.core.model.PieMotion.valueOf(it) }.getOrNull() }
+                ?: defaults.motionPreset,
         )
     }
 

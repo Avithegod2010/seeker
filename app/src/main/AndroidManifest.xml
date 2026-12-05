@@ -13,6 +13,8 @@
     <!-- Needed only for the brightness slices; granted through the system's
          "Modify system settings" screen, never requested silently. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- Normal permission: lets the hub show the next alarm clock. -->
+    <uses-permission android:name="android.permission.SET_ALARM" />
     <!-- Offered on the Home screen, never required. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

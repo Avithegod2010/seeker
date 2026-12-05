@@ -1,15 +1,21 @@
 package dev.seeker.overlay
 
 import android.animation.ValueAnimator
+import android.app.AlarmManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.MediaMetadata
+import android.os.BatteryManager
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateInterpolator
@@ -17,6 +23,7 @@ import android.view.animation.DecelerateInterpolator
 import dev.seeker.core.model.FanSlice
 import dev.seeker.core.model.HubContent
 import dev.seeker.core.model.HandleSide
+import dev.seeker.core.model.PieMotion
 import dev.seeker.core.model.PieStyle
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,6 +47,8 @@ class FanView(
      *  belongs on the screen edge; a little in the app preview so the hub is not
      *  cut in half by the card. */
     private val hubInset: Float = 0f,
+    /** Shrinks the hub readout for very small previews. */
+    private val hubTextScale: Float = 1f,
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -147,6 +156,13 @@ class FanView(
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.BLACK
+    }
+    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val bounds = RectF()
 
     private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(0xF2, 0xEF, 0xF7)
@@ -167,6 +183,10 @@ class FanView(
 
     private var clock = ""
     private var date = ""
+    private var battery = ""
+    private var alarm = ""
+    private var nowTitle = ""
+    private var nowArtist = ""
 
     /* -----------------------------------------------------------------------------------------
      * State and motion
@@ -276,10 +296,29 @@ class FanView(
         val total = fanTotal * spread
         val start = fanStart + (fanTotal - total) / 2f
 
-        val base = style.radiusPx * (0.90f + 0.10f * openProgress)
+        val base = style.radiusPx * when (style.motion) {
+            PieMotion.FAN -> 0.90f + 0.10f * openProgress
+            PieMotion.SLIDE -> 0.52f + 0.48f * openProgress
+        }
         val innerBase = base * style.holeRatio
         val alpha = (255 * openProgress).roundToInt().coerceIn(0, 255)
         val depth = if (ringDepth == 1 && ringSlices.isNotEmpty()) 1 else 0
+
+        // A soft scrim inside the fan window, so bright apps cannot wash the pie out.
+        if (style.dimPercent > 0) {
+            val scrimRadius = style.radiusPx * 1.12f
+            val core = ((style.dimPercent / 100f) * 190f).toInt().coerceIn(0, 190)
+            scrim.shader = RadialGradient(
+                hubX,
+                cy,
+                scrimRadius,
+                intArrayOf(Color.argb(core, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(hubX, cy, scrimRadius, scrim)
+            scrim.shader = null
+        }
 
         if (depth == 1) {
             // One layer for the whole parent fan: 35% opacity, not 12 alpha passes.
@@ -296,6 +335,7 @@ class FanView(
             canvas = canvas,
             list = slices,
             count = sliceCount,
+            pathCx = buildCx,
             hubX = hubX,
             sign = sign,
             cy = cy,
@@ -317,6 +357,7 @@ class FanView(
                 canvas = canvas,
                 list = ringSlices,
                 count = ringCount,
+                pathCx = buildCx,
                 hubX = hubX,
                 sign = sign,
                 cy = cy,
@@ -339,6 +380,7 @@ class FanView(
         canvas: Canvas,
         list: List<FanSlice>,
         count: Int,
+        pathCx: Float,
         hubX: Float,
         sign: Float,
         cy: Float,
@@ -363,7 +405,7 @@ class FanView(
 
             PieGeometry.slice(
                 path = path,
-                cx = hubX,
+                cx = pathCx,
                 cy = cy,
                 outer = outer,
                 inner = inner,
@@ -375,19 +417,49 @@ class FanView(
 
             val chosen = index == hoverIndex || (index == previousHovered && growth > 0.5f) ||
                 index == anchorIndex
+            val baseColor = if (index % 2 == 1) palette.sliceAlt else palette.slice
+
+            if (style.shadowPercent > 0) {
+                shadow.alpha = ((style.shadowPercent / 100f) * 72f).toInt().coerceIn(0, 72)
+                val drop = dp(1.5f + style.shadowPercent * 0.035f)
+                canvas.save()
+                canvas.translate(0f, drop)
+                canvas.drawPath(path, shadow)
+                canvas.restore()
+            }
 
             if (style.glass) {
-                fill.color = if (chosen) palette.selected else palette.slice
+                fill.color = if (chosen) palette.selected else baseColor
                 fill.alpha = (alpha * (if (chosen) 0.82f else 0.28f)).roundToInt()
                 canvas.drawPath(path, fill)
+            } else {
+                fill.color = blend(baseColor, palette.selected, growth)
+                fill.alpha = alpha
+                canvas.drawPath(path, fill)
+            }
 
+            if (style.bevel) {
+                path.computeBounds(bounds, true)
+                bevel.shader = LinearGradient(
+                    bounds.left,
+                    bounds.top,
+                    bounds.left,
+                    bounds.bottom,
+                    intArrayOf(0x2EFFFFFF, 0x00FFFFFF, 0x24000000),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.save()
+                canvas.clipPath(path)
+                canvas.drawRect(bounds, bevel)
+                canvas.restore()
+                bevel.shader = null
+            }
+
+            if (style.glass) {
                 rim.color = withAlpha(palette.rim, (alpha * (if (chosen) 0.85f else 0.45f)).toInt())
                 rim.strokeWidth = dp(1.1f)
                 canvas.drawPath(path, rim)
-            } else {
-                fill.color = blend(palette.slice, palette.selected, growth)
-                fill.alpha = alpha
-                canvas.drawPath(path, fill)
             }
         }
 
@@ -425,18 +497,19 @@ class FanView(
             val size = style.iconPx * iconScale * (1f + 0.10f * growth)
 
             val packageName = slice.appPackage
+            val idleColor = if (index % 2 == 1) palette.iconIdleAlt else palette.iconIdle
             if (packageName != null) {
-                drawAppIcon(canvas, packageName, x, y, size, alpha, palette.iconIdle)
+                drawAppIcon(canvas, packageName, x, y, size, alpha, idleColor)
             } else {
                 val glyph = AppIcons.glyph(slice.icon) ?: continue
                 iconPaint.textSize = size
-                iconPaint.color = blend(palette.iconIdle, palette.iconSelected, growth)
+                iconPaint.color = blend(idleColor, palette.iconSelected, growth)
                 iconPaint.alpha = alpha
                 canvas.drawText(glyph, x, y + size * 0.36f, iconPaint)
             }
 
             if (!child && slice.isRing) {
-                dot.color = withAlpha(palette.iconIdle, (alpha * 0.72f).toInt())
+                dot.color = withAlpha(idleColor, (alpha * 0.72f).toInt())
                 canvas.drawCircle(x, y + size * 0.56f, dp(ringDotRadiusDp), dot)
             }
         }
@@ -504,7 +577,7 @@ class FanView(
             val glyph = AppIcons.glyph("arrow_back") ?: return
             val size = style.iconPx * 0.74f
             iconPaint.textSize = size
-            iconPaint.color = palette.iconIdle
+            iconPaint.color = palette.hubText
             iconPaint.alpha = alpha
             canvas.drawText(glyph, hubX - sign * innerBase * 0.46f, cy + size * 0.36f, iconPaint)
             return
@@ -520,18 +593,41 @@ class FanView(
         val textX = hubX - sign * innerBase * 0.46f
         val textAlpha = (alpha * ((openProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)).roundToInt()
 
+        timePaint.color = palette.hubText
+        datePaint.color = palette.hubTextMuted
+        timePaint.textSize = dp(19f) * hubTextScale
+        datePaint.textSize = dp(10.5f) * hubTextScale
         timePaint.alpha = textAlpha
         datePaint.alpha = (textAlpha * 0.75f).roundToInt()
 
         when (style.centre) {
             HubContent.CLOCK -> {
-                canvas.drawText(clock, textX, cy + dp(2f), timePaint)
-                canvas.drawText(date, textX, cy + dp(17f), datePaint)
+                canvas.drawText(clock, textX, cy + dp(2f) * hubTextScale, timePaint)
+                canvas.drawText(date, textX, cy + dp(17f) * hubTextScale, datePaint)
             }
             HubContent.DATE -> {
-                datePaint.textSize = dp(14f)
-                canvas.drawText(date, textX, cy + dp(4f), datePaint)
-                datePaint.textSize = dp(10.5f)
+                datePaint.textSize = dp(14f) * hubTextScale
+                canvas.drawText(date, textX, cy + dp(4f) * hubTextScale, datePaint)
+                datePaint.textSize = dp(10.5f) * hubTextScale
+            }
+            HubContent.BATTERY -> {
+                timePaint.textSize = dp(18f) * hubTextScale
+                canvas.drawText(battery.ifBlank { "—" }, textX, cy + dp(2f) * hubTextScale, timePaint)
+                canvas.drawText("Battery", textX, cy + dp(17f) * hubTextScale, datePaint)
+            }
+            HubContent.ALARM -> {
+                timePaint.textSize = dp(17f) * hubTextScale
+                canvas.drawText(alarm.ifBlank { "None" }, textX, cy + dp(2f) * hubTextScale, timePaint)
+                canvas.drawText("Alarm", textX, cy + dp(17f) * hubTextScale, datePaint)
+            }
+            HubContent.NOW_PLAYING -> {
+                timePaint.textSize = dp(12.5f) * hubTextScale
+                datePaint.textSize = dp(9.5f) * hubTextScale
+                val maxWidth = innerBase * 1.02f
+                val title = fit(nowTitle.ifBlank { "No media" }, timePaint, maxWidth)
+                val sub = if (nowTitle.isBlank()) "—" else nowArtist.ifBlank { "Playing" }
+                canvas.drawText(title, textX, cy - dp(1f) * hubTextScale, timePaint)
+                canvas.drawText(fit(sub, datePaint, maxWidth), textX, cy + dp(12f) * hubTextScale, datePaint)
             }
             HubContent.NONE -> Unit
         }
@@ -615,6 +711,41 @@ class FanView(
         val now = Date()
         clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         date = SimpleDateFormat("EEE d", Locale.getDefault()).format(now)
+
+        battery = runCatching {
+            val manager = context.getSystemService(BatteryManager::class.java)
+            val percent = manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            if (percent in 0..100) "$percent%" else "—"
+        }.getOrDefault("—")
+
+        alarm = runCatching {
+            val manager = context.getSystemService(AlarmManager::class.java)
+            val next = manager?.nextAlarmClock?.triggerTime
+            if (next != null) {
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(next))
+            } else {
+                "None"
+            }
+        }.getOrDefault("None")
+
+        runCatching {
+            val controller = MediaSessions(context).active()
+            nowTitle = controller?.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+            nowArtist = controller?.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: controller?.metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+        }
+    }
+
+    /** Shortens a hub line to the visible half of the hub. */
+    private fun fit(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        var end = text.length
+        while (end > 0) {
+            val candidate = text.substring(0, end).trimEnd() + "…"
+            if (paint.measureText(candidate) <= maxWidth) return candidate
+            end--
+        }
+        return "…"
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int =

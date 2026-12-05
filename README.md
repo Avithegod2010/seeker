@@ -18,7 +18,9 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Eight handle shapes.** Pill, three, beads, glow, drop, moon, tab and aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
 
-**Two themes.** Expressive (solid) and Glass (translucent slices with hairline rims). Tint, hole, corner radius, icon size, motion speed, pie size, edge fill, hub content and a click on fire. Dynamic colour takes the accent from the wallpaper.
+**Six themes.** Expressive, Glass, Retro, Monolith, Midnight and Ember. Each one carries its own palette, geometry, surface and motion, and the Look screen previews every theme with the real renderer. Shadow, bevel, dim, icon size, accent, Fan/Slide motion, pie size, edge fill and click-on-fire are yours to adjust; dynamic colour takes the app accent from the wallpaper.
+
+**A hub that earns its space.** Clock, date, battery percentage, next alarm or the current track and artist, all drawn in the centre of the pie with contrast chosen by the theme.
 
 **Where it steps aside.** Choose apps where a handle is in the way and it hides while they are in front.
 
@@ -32,7 +34,7 @@ One permission draws and acts: the accessibility service hosts the overlay, perf
 
 ## Status
 
-The ten original parts are complete, and the follow-up roadmap's first two steps — rings and their built-in groups — are done.
+The ten original parts are complete, and the follow-up roadmap's first three steps — rings, their built-in groups, and the richer hub — are done.
 
 | Part | Scope | State |
 | --- | --- | --- |
@@ -48,6 +50,7 @@ The ten original parts are complete, and the follow-up roadmap's first two steps
 | 10 | Settings, reliability, backup | done |
 | 11 | Rings: nested fan, groups, editor | done |
 | 12 | Built-in rings: Apps, Actions, Now playing, Current app | done |
+| 13 | Look: six themes, surface/motion controls, hub content | done |
 
 ## Requirements
 

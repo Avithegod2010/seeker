@@ -52,6 +52,12 @@ object AppIcons {
         "settings" to 0xe8b8,
         "add" to 0xe145,
         "edit" to 0xe3c9,
+        "palette" to 0xe40a,
+        "expand_more" to 0xe5cf,
+        "expand_less" to 0xe5ce,
+        "refresh" to 0xe5d5,
+        "check" to 0xe5ca,
+        "schedule" to 0xe8b5,
     )
 
     fun glyph(name: String): String? =
