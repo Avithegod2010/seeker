@@ -320,6 +320,24 @@ pushing up past it changed the hub to `All apps 1/66` and drew the first page of
 app icons; the PAGE haptic fired. Releasing does not launch the child that landed
 under the finger. Portrait, font 1.0 and auto-rotate restored afterwards.
 
+## Look replica of the reference · implemented 2026-12-06, visual check pending
+
+Reference layout decoded from `res/layout/aa.xml` and `b5.xml`: title "Look",
+subtitle "Pick a theme, then fine-tune it", a sticky live preview, a horizontal
+Theme rail, then "Customize <theme>" with the groups Color, Shape, Surface,
+Icons and Motion, and a second "In every theme" group for Center and Sound
+(`defpackage.EnumC1254`). The control list and ranges come from
+`defpackage.EnumC1257`: Center hole 0–70, Slice gap 0–14, Corner roundness
+0–24, Shadow strength/softness 0–100, Blur 0–24, Frost 0–100, Depth 0–10,
+Outline 1–4, Icon size 18–40, Speed 50–205, Pie size 100–240.
+
+Seeker's Look now uses the same shape: horizontal theme rail, live preview with
+the Home pill, the same group names and control wording. Added real Slice gap,
+Outline width, Shadow softness and Depth fields (store + backup + renderer), and
+a real Sweep motion. Ranges now match the reference where the control exists.
+The visual side-by-side and font-1.3 pass are still pending because the phone was
+locked at build time.
+
 ## Step 9 — Reliability and scheduled backup
 
 Uptime/battery/recovery readout, keep-alive foreground service + watchdog,

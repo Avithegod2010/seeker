@@ -60,7 +60,6 @@ class FanView(
             invalidate()
         }
 
-    private val gapDeg = 1.1f
     /** Straight down from the edge hub; the fan then covers the visible half-circle. */
     private val fanStart = 90f
 
@@ -320,10 +319,12 @@ class FanView(
         val fanTotal = style.sweepDeg
         val spread = 0.86f + 0.14f * openProgress
         val total = fanTotal * spread
-        val start = fanStart + (fanTotal - total) / 2f
+        // Sweep starts the arc further round and lets it settle into place.
+        val sweepIn = if (style.motion == PieMotion.SWEEP) (1f - openProgress) * 38f else 0f
+        val start = fanStart + (fanTotal - total) / 2f + sweepIn
 
         val base = style.radiusPx * when (style.motion) {
-            PieMotion.FAN -> 0.90f + 0.10f * openProgress
+            PieMotion.FAN, PieMotion.SWEEP -> 0.90f + 0.10f * openProgress
             PieMotion.SLIDE -> 0.52f + 0.48f * openProgress
         }
         val innerBase = base * style.holeRatio
@@ -491,7 +492,7 @@ class FanView(
             val growth = growthOf(index, hoverIndex, anchorIndex)
             val outer = outerBase * (1f + 0.055f * growth)
             val inner = innerBase * (1f - 0.05f * growth)
-            val gap = gapDeg * (1f - 0.55f * growth)
+            val gap = style.gapDeg * (1f - 0.55f * growth)
 
             PieGeometry.slice(
                 path = path,
@@ -510,8 +511,9 @@ class FanView(
             val baseColor = if (index % 2 == 1) palette.sliceAlt else palette.slice
 
             if (style.shadowPercent > 0) {
-                shadow.alpha = ((style.shadowPercent / 100f) * 72f).toInt().coerceIn(0, 72)
-                val drop = dp(1.5f + style.shadowPercent * 0.035f)
+                val soft = 40f + style.shadowSoftness * 0.56f
+                shadow.alpha = ((style.shadowPercent / 100f) * soft).toInt().coerceIn(0, 96)
+                val drop = dp(1.5f + style.shadowPercent * 0.03f + style.depthPercent * 0.12f)
                 canvas.save()
                 canvas.translate(0f, drop)
                 canvas.drawPath(path, shadow)
@@ -546,9 +548,12 @@ class FanView(
                 bevel.shader = null
             }
 
-            if (style.glass) {
-                rim.color = withAlpha(palette.rim, (alpha * (if (chosen) 0.85f else 0.45f)).toInt())
-                rim.strokeWidth = dp(1.1f)
+            if (style.outlinePx > 0f) {
+                rim.color = withAlpha(
+                    palette.rim,
+                    (alpha * (if (chosen) 0.85f else if (style.glass) 0.45f else 0.22f)).toInt(),
+                )
+                rim.strokeWidth = style.outlinePx
                 canvas.drawPath(path, rim)
             }
         }

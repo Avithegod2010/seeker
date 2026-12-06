@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -110,20 +113,19 @@ fun LookScreen() {
 
         SectionLabel("Theme")
 
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.m)) {
-            PieTheme.entries.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.m)) {
-                    pair.forEach { theme ->
-                        ThemeCard(
-                            theme = theme,
-                            look = look,
-                            selected = look.theme == theme,
-                            modifier = Modifier.weight(1f),
-                            onClick = { update(look.applyTheme(theme)) },
-                        )
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
+        val cardWidth = if (LocalConfiguration.current.screenWidthDp > 600) 220.dp else 168.dp
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(end = Dimens.l),
+        ) {
+            items(PieTheme.entries, key = { it.name }) { theme ->
+                ThemeCard(
+                    theme = theme,
+                    look = look,
+                    selected = look.theme == theme,
+                    modifier = Modifier.width(cardWidth),
+                    onClick = { update(look.applyTheme(theme)) },
+                )
             }
         }
 
@@ -151,18 +153,32 @@ fun LookScreen() {
                 onToggle = { toggle("shape") },
             ) {
                 SeekerSlider(
-                    title = "Hole",
+                    title = "Center hole",
                     valueText = "${look.holePercent}%",
                     value = look.holePercent.toFloat(),
                     range = LookConfig.HOLE_RANGE.start.toFloat()..LookConfig.HOLE_RANGE.endInclusive.toFloat(),
                     onValueChange = { update(look.copy(holePercent = it.toInt())) },
                 )
                 SeekerSlider(
-                    title = "Corners",
+                    title = "Corner roundness",
                     valueText = "${look.cornerDp} dp",
                     value = look.cornerDp.toFloat(),
                     range = LookConfig.CORNER_RANGE.start.toFloat()..LookConfig.CORNER_RANGE.endInclusive.toFloat(),
                     onValueChange = { update(look.copy(cornerDp = it.toInt())) },
+                )
+                SeekerSlider(
+                    title = "Slice gap",
+                    valueText = "${look.sliceGapDp} dp",
+                    value = look.sliceGapDp.toFloat(),
+                    range = LookConfig.GAP_RANGE.start.toFloat()..LookConfig.GAP_RANGE.endInclusive.toFloat(),
+                    onValueChange = { update(look.copy(sliceGapDp = it.toInt())) },
+                )
+                SeekerSlider(
+                    title = "Outline width",
+                    valueText = "${look.outlineDp} dp",
+                    value = look.outlineDp.toFloat(),
+                    range = LookConfig.OUTLINE_RANGE.start.toFloat()..LookConfig.OUTLINE_RANGE.endInclusive.toFloat(),
+                    onValueChange = { update(look.copy(outlineDp = it.toInt())) },
                 )
             }
             RowDivider()
@@ -175,11 +191,25 @@ fun LookScreen() {
                 onToggle = { toggle("surface") },
             ) {
                 SeekerSlider(
-                    title = "Shadow",
+                    title = "Shadow strength",
                     valueText = "${look.shadowPercent}%",
                     value = look.shadowPercent.toFloat(),
                     range = LookConfig.SHADOW_RANGE.start.toFloat()..LookConfig.SHADOW_RANGE.endInclusive.toFloat(),
                     onValueChange = { update(look.copy(shadowPercent = it.toInt())) },
+                )
+                SeekerSlider(
+                    title = "Shadow softness",
+                    valueText = "${look.shadowSoftness}%",
+                    value = look.shadowSoftness.toFloat(),
+                    range = LookConfig.SOFTNESS_RANGE.start.toFloat()..LookConfig.SOFTNESS_RANGE.endInclusive.toFloat(),
+                    onValueChange = { update(look.copy(shadowSoftness = it.toInt())) },
+                )
+                SeekerSlider(
+                    title = "Depth",
+                    valueText = "${look.depthPercent}%",
+                    value = look.depthPercent.toFloat(),
+                    range = LookConfig.DEPTH_RANGE.start.toFloat()..LookConfig.DEPTH_RANGE.endInclusive.toFloat(),
+                    onValueChange = { update(look.copy(depthPercent = it.toInt())) },
                 )
                 MiniSwitchRow(
                     title = "Bevel",
@@ -188,7 +218,7 @@ fun LookScreen() {
                     onToggle = { update(look.copy(bevel = it)) },
                 )
                 SeekerSlider(
-                    title = "Dim",
+                    title = "Dim behind the pie",
                     valueText = "${look.dimPercent}%",
                     value = look.dimPercent.toFloat(),
                     range = LookConfig.DIM_RANGE.start.toFloat()..LookConfig.DIM_RANGE.endInclusive.toFloat(),

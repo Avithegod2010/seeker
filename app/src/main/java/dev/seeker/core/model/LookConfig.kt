@@ -13,7 +13,7 @@ enum class PieTheme {
 
 enum class PieTint { LILAC, MONO, OCEAN, SUNSET, VIOLET, CUSTOM }
 
-enum class PieMotion { FAN, SLIDE }
+enum class PieMotion { FAN, SLIDE, SWEEP }
 
 enum class HubContent { CLOCK, DATE, BATTERY, ALARM, NOW_PLAYING, NONE }
 
@@ -51,15 +51,27 @@ data class LookConfig(
     val bevel: Boolean = false,
     val dimPercent: Int = 0,
     val motionPreset: PieMotion = PieMotion.FAN,
+    /** Space between slices, in dp, like the reference's Slice gap. */
+    val sliceGapDp: Int = 2,
+    /** Hairline around each slice, in dp. Zero hides it. */
+    val outlineDp: Int = 1,
+    /** Softer shadows spread further and stay lighter. */
+    val shadowSoftness: Int = 50,
+    /** How far the shadow sits below the slice. */
+    val depthPercent: Int = 30,
 ) {
     companion object {
-        val HOLE_RANGE = 20..60
-        val CORNER_RANGE = 4..34
-        val ICON_RANGE = 20..40
-        val MOTION_RANGE = 40..160
-        val RADIUS_RANGE = 120..210
+        val HOLE_RANGE = 0..70
+        val CORNER_RANGE = 0..24
+        val ICON_RANGE = 18..40
+        val MOTION_RANGE = 50..205
+        val RADIUS_RANGE = 100..240
         val SHADOW_RANGE = 0..100
         val DIM_RANGE = 0..70
+        val GAP_RANGE = 0..12
+        val OUTLINE_RANGE = 0..4
+        val SOFTNESS_RANGE = 0..100
+        val DEPTH_RANGE = 0..100
     }
 }
 
@@ -78,6 +90,10 @@ data class PieStyle(
     val bevel: Boolean = false,
     val dimPercent: Int = 0,
     val motion: PieMotion = PieMotion.FAN,
+    val gapDeg: Float = 1.1f,
+    val outlinePx: Float = 0f,
+    val shadowSoftness: Int = 50,
+    val depthPercent: Int = 30,
 )
 
 /** Shared conversion, so the overlay and every preview derive the same pixels. */
@@ -95,6 +111,10 @@ fun LookConfig.toStyle(radiusPx: Float, density: Float): PieStyle = PieStyle(
     bevel = bevel,
     dimPercent = dimPercent,
     motion = motionPreset,
+    gapDeg = (sliceGapDp * 0.22f).coerceIn(0f, 4.5f),
+    outlinePx = outlineDp * density,
+    shadowSoftness = shadowSoftness,
+    depthPercent = depthPercent,
 )
 
 /* ---------------------------------------------------------------------------------------------
@@ -251,6 +271,7 @@ fun PieTint.label(): String = when (this) {
 fun PieMotion.label(): String = when (this) {
     PieMotion.FAN -> "Fan"
     PieMotion.SLIDE -> "Slide"
+    PieMotion.SWEEP -> "Sweep"
 }
 
 fun HubContent.label(): String = when (this) {

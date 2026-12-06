@@ -42,6 +42,10 @@ class LookConfigStore(private val context: Context) {
                 dimPercent = prefs[Dim] ?: defaults.dimPercent,
                 motionPreset = prefs[MotionPreset]?.let { runCatching { PieMotion.valueOf(it) }.getOrNull() }
                     ?: defaults.motionPreset,
+                sliceGapDp = prefs[Gap] ?: defaults.sliceGapDp,
+                outlineDp = prefs[Outline] ?: defaults.outlineDp,
+                shadowSoftness = prefs[Softness] ?: defaults.shadowSoftness,
+                depthPercent = prefs[Depth] ?: defaults.depthPercent,
             )
         }
 
@@ -62,6 +66,10 @@ class LookConfigStore(private val context: Context) {
             prefs[Bevel] = config.bevel
             prefs[Dim] = config.dimPercent
             prefs[MotionPreset] = config.motionPreset.name
+            prefs[Gap] = config.sliceGapDp
+            prefs[Outline] = config.outlineDp
+            prefs[Softness] = config.shadowSoftness
+            prefs[Depth] = config.depthPercent
         }
     }
 
@@ -81,5 +89,9 @@ class LookConfigStore(private val context: Context) {
         val Bevel = booleanPreferencesKey("look_bevel")
         val Dim = intPreferencesKey("look_dim")
         val MotionPreset = stringPreferencesKey("look_motion_preset")
+        val Gap = intPreferencesKey("look_gap")
+        val Outline = intPreferencesKey("look_outline")
+        val Softness = intPreferencesKey("look_softness")
+        val Depth = intPreferencesKey("look_depth")
     }
 }

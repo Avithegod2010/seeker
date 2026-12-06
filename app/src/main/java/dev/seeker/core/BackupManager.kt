@@ -119,6 +119,10 @@ object BackupManager {
         put("bevel", bevel)
         put("dimPercent", dimPercent)
         put("motionPreset", motionPreset.name)
+        put("sliceGapDp", sliceGapDp)
+        put("outlineDp", outlineDp)
+        put("shadowSoftness", shadowSoftness)
+        put("depthPercent", depthPercent)
     }
 
     private fun AppSettings.toJson(): JSONObject = JSONObject().apply {
@@ -170,6 +174,10 @@ object BackupManager {
             motionPreset = optString("motionPreset")
                 .let { runCatching { dev.seeker.core.model.PieMotion.valueOf(it) }.getOrNull() }
                 ?: defaults.motionPreset,
+            sliceGapDp = optInt("sliceGapDp", defaults.sliceGapDp),
+            outlineDp = optInt("outlineDp", defaults.outlineDp),
+            shadowSoftness = optInt("shadowSoftness", defaults.shadowSoftness),
+            depthPercent = optInt("depthPercent", defaults.depthPercent),
         )
     }
 
