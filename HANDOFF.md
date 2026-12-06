@@ -7,10 +7,15 @@ Read this with `AGENT.md`. This file is the task brief for the next agent.
 Landed: the six motion styles with real `FanView` entrance animations and a
 replaying preview, the six synthesised sound styles (`SoundPlayer.kt`, no
 bundled audio, no lock), the motion Speed control wired to the real duration,
-and the card polish (44 dp bubbles, accent fill + check, press scale, staggered
-entrance). Still pending: on-device verification of all of the above, plus the
-other items in `AGENT.md`'s checklist (Blur, Frost, Band, Icon style, exact
-theme-card typography).
+the card polish (44 dp bubbles, accent fill + check, press scale, staggered
+entrance), and a landscape frame that no longer cuts the rail or the preview.
+
+Verified on the phone: portrait and landscape at font 1.0 and 1.3, the preview
+replay (frames captured mid-animation), the audio track playing to the speaker,
+and persistence of theme/motion/speed/sound style across a restart. Still
+pending: capturing the real overlay fan mid-gesture (other apps held the
+foreground), plus the other items in `AGENT.md`'s checklist (Blur, Frost, Band,
+Icon style, exact theme-card typography).
 
 ## Goal
 

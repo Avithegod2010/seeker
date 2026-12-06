@@ -75,12 +75,32 @@ Done:
 - [x] Card polish: 44 dp icon bubbles, accent fill + check on selected rows,
       press scale on rows, staggered card entrance, animated expand.
 
+Verified on the test phone (2026-12-06):
+- Look in portrait and landscape at font 1.0 and 1.3: no clipping; the six
+  motion rows and six sound rows render with their glyphs, checks and wrapped
+  subtitles.
+- Preview replay: tapping a style clears the preview and re-runs the entrance
+  (frames captured empty → mid-flight → complete for Fan and for Gather). A
+  black flash on replay was found and fixed by keeping the overlay's `CLEAR`
+  out of in-app previews.
+- Persistence: theme Ember, motion Ripple and speed 55 % survived a reinstall
+  and restart; the stored preferences hold `look_sound_style=GLASS`.
+- Real overlay: service binds, `Seeker handle` (51×888, right edge) and
+  `Seeker fan` windows both exist. Mid-gesture animation capture is still
+  pending (see above).
+
 Still to do for a pixel-level match:
-- [ ] Verify the lower half (Reset, Pie size, Fill, Center, Sound) after the
-      another app released the foreground; screenshot portrait + landscape.
-- [ ] Verify the six motion styles and six sound styles on the phone, including
-      the real overlay fan and persistence after restart (another app held the
-      foreground on the last pass).
+- [x] Landscape no longer cuts the rail or the preview at the screen edge: the
+      whole landscape layout sits in one 12 dp frame and the rail is a rounded
+      floating panel.
+- [ ] Capture the **real overlay fan** mid-gesture. The service is enabled and
+      both windows exist (`Seeker handle` 51×888 at the right edge,
+      `Seeker fan`), but other apps kept taking the foreground, so the swipe
+      test landed in another app. Retry when the phone is free.
+- [ ] Listen to all six sound styles by ear. The audio path is proven: with
+      Sound on, a style produced a 22 050 Hz mono
+      `USAGE_ASSISTANCE_SONIFICATION` track, routed to the speaker and played
+      to completion (logcat + `audio_hw`).
 - [ ] Decide on Sensu’s lock badges for Noir/Dot. We do not have a paywall; do
       not fake one. Either keep them unlocked or mark them honestly as “extra”.
 - [ ] Add real **Blur** and **Frost** (background blur needs a renderer or
