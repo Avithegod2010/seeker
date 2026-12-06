@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -61,8 +60,6 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var handleConfig = HandleConfig()
     private var look = LookConfig()
 
-    private val audio: AudioManager = service.getSystemService(AudioManager::class.java)
-
     private var strip: HandleStrip? = null
     private var fan: FanView? = null
     private var stripParams: WindowManager.LayoutParams? = null
@@ -91,6 +88,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
     private var foreground: String? = null
     private var hapticStrength = HapticStrength.MEDIUM
     private val haptics = Haptics(service)
+    private val sound = SoundPlayer(service)
 
     /* Ring gesture state. */
     private var depth = 0
@@ -329,6 +327,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         handler.removeCallbacks(hubTask)
         handler.removeCallbacks(pageTask)
         haptics.release()
+        sound.release()
         if (listening) {
             runCatching { displayManager.unregisterDisplayListener(displayListener) }
             listening = false
@@ -409,6 +408,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         handler.removeCallbacks(hubTask)
         handler.removeCallbacks(pageTask)
         haptics.perform(HapticEvent.PRESS)
+        playClick()
         resetRing()
         fan?.clearHover()
         strip?.setEngaged(true)
@@ -644,6 +644,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
         view.layerLabel = if (ring.kind == RingKind.APPS) "Apps ›" else ring.label
         view.clearHover()
         haptics.perform(HapticEvent.RING)
+        playClick()
         return true
     }
 
@@ -814,7 +815,7 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
 
     private fun playClick() {
         if (!look.sound) return
-        runCatching { audio.playSoundEffect(android.view.SoundEffectConstants.CLICK) }
+        sound.play(look.soundStyle)
     }
 
     private fun toast(message: String) {

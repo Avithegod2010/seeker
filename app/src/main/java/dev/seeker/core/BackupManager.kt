@@ -17,7 +17,9 @@ import dev.seeker.core.model.LookConfig
 import dev.seeker.core.model.PieConfig
 import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.PieTint
+import dev.seeker.core.model.SoundStyle
 import dev.seeker.core.model.ThemeMode
+import dev.seeker.core.model.parseMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -115,6 +117,7 @@ object BackupManager {
         put("fillEdge", fillEdge)
         put("centre", centre.name)
         put("sound", sound)
+        put("soundStyle", soundStyle.name)
         put("shadowPercent", shadowPercent)
         put("bevel", bevel)
         put("dimPercent", dimPercent)
@@ -168,12 +171,13 @@ object BackupManager {
             centre = optString("centre").let { runCatching { HubContent.valueOf(it) }.getOrNull() }
                 ?: defaults.centre,
             sound = optBoolean("sound", defaults.sound),
+            soundStyle = optString("soundStyle")
+                .let { runCatching { SoundStyle.valueOf(it) }.getOrNull() }
+                ?: defaults.soundStyle,
             shadowPercent = optInt("shadowPercent", defaults.shadowPercent),
             bevel = optBoolean("bevel", defaults.bevel),
             dimPercent = optInt("dimPercent", defaults.dimPercent),
-            motionPreset = optString("motionPreset")
-                .let { runCatching { dev.seeker.core.model.PieMotion.valueOf(it) }.getOrNull() }
-                ?: defaults.motionPreset,
+            motionPreset = parseMotion(optString("motionPreset")) ?: defaults.motionPreset,
             sliceGapDp = optInt("sliceGapDp", defaults.sliceGapDp),
             outlineDp = optInt("outlineDp", defaults.outlineDp),
             shadowSoftness = optInt("shadowSoftness", defaults.shadowSoftness),

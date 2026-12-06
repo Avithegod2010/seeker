@@ -8,9 +8,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.seeker.core.model.HubContent
 import dev.seeker.core.model.LookConfig
-import dev.seeker.core.model.PieMotion
 import dev.seeker.core.model.PieTheme
 import dev.seeker.core.model.PieTint
+import dev.seeker.core.model.SoundStyle
+import dev.seeker.core.model.parseMotion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -37,11 +38,13 @@ class LookConfigStore(private val context: Context) {
                 centre = prefs[Centre]?.let { runCatching { HubContent.valueOf(it) }.getOrNull() }
                     ?: defaults.centre,
                 sound = prefs[Sound] ?: defaults.sound,
+                soundStyle = prefs[SoundStyleKey]
+                    ?.let { runCatching { SoundStyle.valueOf(it) }.getOrNull() }
+                    ?: defaults.soundStyle,
                 shadowPercent = prefs[Shadow] ?: defaults.shadowPercent,
                 bevel = prefs[Bevel] ?: defaults.bevel,
                 dimPercent = prefs[Dim] ?: defaults.dimPercent,
-                motionPreset = prefs[MotionPreset]?.let { runCatching { PieMotion.valueOf(it) }.getOrNull() }
-                    ?: defaults.motionPreset,
+                motionPreset = prefs[MotionPreset]?.let(::parseMotion) ?: defaults.motionPreset,
                 sliceGapDp = prefs[Gap] ?: defaults.sliceGapDp,
                 outlineDp = prefs[Outline] ?: defaults.outlineDp,
                 shadowSoftness = prefs[Softness] ?: defaults.shadowSoftness,
@@ -62,6 +65,7 @@ class LookConfigStore(private val context: Context) {
             prefs[FillEdge] = config.fillEdge
             prefs[Centre] = config.centre.name
             prefs[Sound] = config.sound
+            prefs[SoundStyleKey] = config.soundStyle.name
             prefs[Shadow] = config.shadowPercent
             prefs[Bevel] = config.bevel
             prefs[Dim] = config.dimPercent
@@ -85,6 +89,7 @@ class LookConfigStore(private val context: Context) {
         val FillEdge = booleanPreferencesKey("look_fill_edge")
         val Centre = stringPreferencesKey("look_centre")
         val Sound = booleanPreferencesKey("look_sound")
+        val SoundStyleKey = stringPreferencesKey("look_sound_style")
         val Shadow = intPreferencesKey("look_shadow")
         val Bevel = booleanPreferencesKey("look_bevel")
         val Dim = intPreferencesKey("look_dim")

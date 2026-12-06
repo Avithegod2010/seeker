@@ -246,9 +246,37 @@ class FanView(
                 return
             }
 
+            openAnimator.duration = openDuration(closing = !value)
             openAnimator.setFloatValues(openProgress, if (value) 1f else 0f)
             openAnimator.start()
         }
+
+    /**
+     * Plays the opening animation again without closing first. The Look preview
+     * uses it when the theme or motion style changes, so the choice is visible.
+     */
+    fun replay() {
+        openAnimator.cancel()
+        openProgress = 0f
+        invalidate()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            openProgress = 1f
+            invalidate()
+            return
+        }
+        refreshClock()
+        openAnimator.interpolator = DecelerateInterpolator(2.2f)
+        openAnimator.duration = openDuration(closing = false)
+        openAnimator.setFloatValues(0f, 1f)
+        openAnimator.start()
+    }
+
+    /** The speed control drives the real duration, not a cosmetic number. */
+    private fun openDuration(closing: Boolean): Long {
+        val base = 210f * style.motionScale
+        val scaled = if (closing) base * 0.78f else base
+        return scaled.roundToInt().toLong().coerceIn(90L, 520L)
+    }
 
     private var openProgress = 0f
     private val openAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -338,7 +366,9 @@ class FanView(
 
         val base = style.radiusPx * when (style.motion) {
             PieMotion.FAN, PieMotion.SWEEP -> 0.90f + 0.10f * openProgress
-            PieMotion.SLIDE -> 0.52f + 0.48f * openProgress
+            PieMotion.GATHER -> 1f
+            PieMotion.RIPPLE, PieMotion.CASCADE, PieMotion.FLIP ->
+                0.94f + 0.06f * openProgress
         }
         val innerBase = base * style.holeRatio
         val alpha = (255 * openProgress).roundToInt().coerceIn(0, 255)
@@ -504,9 +534,18 @@ class FanView(
     ) {
         if (count <= 0) return
         val palette = style.palette
+        val midRadius = (innerBase + outerBase) / 2f
 
         for (index in 0 until count) {
+            // Every style is a different way for one slice to arrive. The global
+            // arc still breathes; this is the per-slice part.
+            val appear = sliceAppear(index, count)
+            if (appear <= 0.002f) continue
+
             val growth = growthOf(index, hoverIndex, anchorIndex)
+            val sliceAlpha = (alpha * appear).roundToInt().coerceIn(0, 255)
+            val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
+
             val outer = outerBase * (1f + 0.055f * growth)
             val inner = innerBase * (1f - 0.05f * growth)
             val gap = style.gapDeg * (1f - 0.55f * growth)
@@ -523,13 +562,31 @@ class FanView(
             )
             if (sign < 0f) path.transform(mirror)
 
+            val settle = when (style.motion) {
+                PieMotion.GATHER -> dp(22f) * (1f - appear)
+                PieMotion.RIPPLE -> dp(7f) * (1f - appear)
+                else -> 0f
+            }
+
+            canvas.save()
+            if (settle > 0.01f) {
+                canvas.translate(
+                    cos(angle).toFloat() * settle * sign,
+                    sin(angle).toFloat() * settle,
+                )
+            }
+            if (style.motion == PieMotion.FLIP) {
+                canvas.scale(1f, flipScale(appear), hubX, cy)
+            }
+
             val chosen = index == hoverIndex || (index == previousHovered && growth > 0.5f) ||
                 index == anchorIndex
             val baseColor = if (index % 2 == 1) palette.sliceAlt else palette.slice
 
             if (style.shadowPercent > 0) {
                 val soft = 40f + style.shadowSoftness * 0.56f
-                shadow.alpha = ((style.shadowPercent / 100f) * soft).toInt().coerceIn(0, 96)
+                shadow.alpha = (sliceAlpha / 255f * (style.shadowPercent / 100f) * soft)
+                    .toInt().coerceIn(0, 96)
                 val drop = dp(1.5f + style.shadowPercent * 0.03f + style.depthPercent * 0.12f)
                 canvas.save()
                 canvas.translate(0f, drop)
@@ -539,11 +596,11 @@ class FanView(
 
             if (style.glass) {
                 fill.color = if (chosen) palette.selected else baseColor
-                fill.alpha = (alpha * (if (chosen) 0.82f else 0.28f)).roundToInt()
+                fill.alpha = (sliceAlpha * (if (chosen) 0.82f else 0.28f)).roundToInt()
                 canvas.drawPath(path, fill)
             } else {
                 fill.color = blend(baseColor, palette.selected, growth)
-                fill.alpha = alpha
+                fill.alpha = sliceAlpha
                 canvas.drawPath(path, fill)
             }
 
@@ -568,63 +625,77 @@ class FanView(
             if (style.outlinePx > 0f) {
                 rim.color = withAlpha(
                     palette.rim,
-                    (alpha * (if (chosen) 0.85f else if (style.glass) 0.45f else 0.22f)).toInt(),
+                    (sliceAlpha * (if (chosen) 0.85f else if (style.glass) 0.45f else 0.22f))
+                        .toInt(),
                 )
                 rim.strokeWidth = style.outlinePx
                 canvas.drawPath(path, rim)
             }
-        }
 
-        drawIcons(canvas, list, count, hubX, sign, cy, innerBase, outerBase, start, sweep, alpha, hoverIndex, anchorIndex, iconScale, child)
+            // The icon lives inside the same transform, so it flips and settles
+            // with its slice instead of hovering over it.
+            val iconX = hubX + sign * midRadius * cos(angle).toFloat()
+            val iconY = cy + midRadius * sin(angle).toFloat()
+            val size = style.iconPx * iconScale * (1f + 0.10f * growth)
+            val idleColor = if (index % 2 == 1) palette.iconIdleAlt else palette.iconIdle
+            val slice = list.getOrNull(index)
+
+            if (slice != null) {
+                if (slice.appPackage != null) {
+                    drawAppIcon(canvas, slice.appPackage, iconX, iconY, size, sliceAlpha, idleColor)
+                } else {
+                    val glyph = AppIcons.glyph(slice.icon)
+                    if (glyph != null) {
+                        iconPaint.textSize = size
+                        iconPaint.color = blend(idleColor, palette.iconSelected, growth)
+                        iconPaint.alpha = sliceAlpha
+                        canvas.drawText(glyph, iconX, iconY + size * 0.36f, iconPaint)
+                    }
+                }
+
+                if (!child && slice.isRing) {
+                    dot.color = withAlpha(idleColor, (sliceAlpha * 0.72f).toInt())
+                    canvas.drawCircle(iconX, iconY + size * 0.56f, dp(ringDotRadiusDp), dot)
+                }
+            }
+
+            canvas.restore()
+        }
     }
 
-    private fun drawIcons(
-        canvas: Canvas,
-        list: List<FanSlice>,
-        count: Int,
-        hubX: Float,
-        sign: Float,
-        cy: Float,
-        innerBase: Float,
-        outerBase: Float,
-        start: Float,
-        sweep: Float,
-        alpha: Int,
-        hoverIndex: Int,
-        anchorIndex: Int,
-        iconScale: Float,
-        child: Boolean,
-    ) {
-        if (list.isEmpty()) return
+    /**
+     * 0..1 for one slice's entrance.
+     *
+     * FAN, GATHER and SWEEP move every slice together. RIPPLE starts at the
+     * middle and spreads out. CASCADE runs left to right, and FLIP deals each
+     * slice up in turn.
+     */
+    private fun sliceAppear(index: Int, count: Int): Float {
+        val p = openProgress
+        if (p <= 0f) return 0f
+        if (p >= 1f) return 1f
+        val n = count.coerceAtLeast(1)
 
-        val palette = style.palette
-        val midRadius = (innerBase + outerBase) / 2f
-
-        for (index in list.indices) {
-            val slice = list[index]
-            val growth = growthOf(index, hoverIndex, anchorIndex)
-            val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
-            val x = hubX + sign * midRadius * cos(angle).toFloat()
-            val y = cy + midRadius * sin(angle).toFloat()
-            val size = style.iconPx * iconScale * (1f + 0.10f * growth)
-
-            val packageName = slice.appPackage
-            val idleColor = if (index % 2 == 1) palette.iconIdleAlt else palette.iconIdle
-            if (packageName != null) {
-                drawAppIcon(canvas, packageName, x, y, size, alpha, idleColor)
-            } else {
-                val glyph = AppIcons.glyph(slice.icon) ?: continue
-                iconPaint.textSize = size
-                iconPaint.color = blend(idleColor, palette.iconSelected, growth)
-                iconPaint.alpha = alpha
-                canvas.drawText(glyph, x, y + size * 0.36f, iconPaint)
+        val delay = when (style.motion) {
+            PieMotion.FAN, PieMotion.GATHER, PieMotion.SWEEP -> 0f
+            PieMotion.RIPPLE -> {
+                val middle = (n - 1) / 2f
+                val span = middle.coerceAtLeast(0.5f)
+                (kotlin.math.abs(index - middle) / span) * 0.42f
             }
-
-            if (!child && slice.isRing) {
-                dot.color = withAlpha(idleColor, (alpha * 0.72f).toInt())
-                canvas.drawCircle(x, y + size * 0.56f, dp(ringDotRadiusDp), dot)
-            }
+            PieMotion.CASCADE -> (index.toFloat() / n) * 0.50f
+            PieMotion.FLIP -> (index.toFloat() / n) * 0.38f
         }
+        if (delay <= 0f) return p
+        return ((p - delay) / (1f - delay)).coerceIn(0f, 1f)
+    }
+
+    /** A card turning face up: a brief squash, a small overshoot, then flat. */
+    private fun flipScale(appear: Float): Float {
+        if (appear >= 1f) return 1f
+        val e = 1f - (1f - appear) * (1f - appear) * (1f - appear)
+        val overshoot = 1f + 0.05f * sin(Math.PI.toFloat() * e)
+        return (0.05f + 0.95f * e) * overshoot
     }
 
     private fun drawAppIcon(

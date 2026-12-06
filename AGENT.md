@@ -62,10 +62,23 @@ Done:
       Midnight, Ember
 - [x] Real Slice gap, Outline width, Shadow softness, Depth, Sweep motion
 - [x] Ranges aligned to the reference
+- [x] **Motion styles** as a card list (Fan, Ripple, Cascade, Flip, Gather,
+      Sweep) with icon bubble, subtitle and an accent check on the chosen row.
+      All six open for real in `FanView`; the preview replays on theme/motion
+      change.
+- [x] **Sound styles** (Tile, Pebble, Glass, Keys, Noir, Wood) synthesised on
+      device in `SoundPlayer.kt`. No bundled or copied audio, no lock. Silent
+      mode wins; the in-app switch still gates playback.
+- [x] Motion **Speed** now scales the real entrance duration (it was unused).
+- [x] Card polish: 44 dp icon bubbles, accent fill + check on selected rows,
+      press scale on rows, staggered card entrance, animated expand.
 
 Still to do for a pixel-level match:
 - [ ] Verify the lower half (Reset, Pie size, Fill, Center, Sound) after the
       another app released the foreground; screenshot portrait + landscape.
+- [ ] Verify the six motion styles and six sound styles on the phone, including
+      the real overlay fan and persistence after restart (another app held the
+      foreground on the last pass).
 - [ ] Decide on Sensu’s lock badges for Noir/Dot. We do not have a paywall; do
       not fake one. Either keep them unlocked or mark them honestly as “extra”.
 - [ ] Add real **Blur** and **Frost** (background blur needs a renderer or
@@ -74,14 +87,6 @@ Still to do for a pixel-level match:
       hole ratio.
 - [ ] Add real **Icon style** (Filled/Outlined) only if the bundled font can
       draw both; otherwise leave it out.
-- [ ] **Motion styles** as a card list, with real animation for all six:
-      Fan (opens as one), Ripple (middle first), Cascade (slice by slice),
-      Flip (turns face up), Gather (settles in), Sweep (sweeps round).
-      Currently only Fan/Slide/Sweep exist and are shown as chips.
-- [ ] **Sound styles** (Tile, Pebble, Glass, Keys, Noir, Wood) with real audio,
-      or omit honestly. Sensu locks them; Seeker has no paywall.
-- [ ] Re-run the preview animation when the motion/theme changes, so the choice
-      is visible.
 - [ ] Match theme-card typography exactly (Sensu hides the mode line on locked
       cards; free cards keep it).
 - [ ] Compare title/subtitle/section-label sizes side by side and adjust if the

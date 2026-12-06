@@ -58,6 +58,18 @@ object AppIcons {
         "refresh" to 0xe5d5,
         "check" to 0xe5ca,
         "schedule" to 0xe8b5,
+        "flare" to 0xe3e4,
+        "track_changes" to 0xe8e1,
+        "stairs" to 0xf1a9,
+        "flip" to 0xe3e8,
+        "call_merge" to 0xe0b3,
+        "rotate_right" to 0xe41a,
+        "grid_view" to 0xe9b0,
+        "blur_circular" to 0xe3a2,
+        "wine_bar" to 0xf1e8,
+        "piano" to 0xe521,
+        "nightlight" to 0xf03d,
+        "forest" to 0xea99,
     )
 
     /** A label and group for every verified codepoint in the bundled font.

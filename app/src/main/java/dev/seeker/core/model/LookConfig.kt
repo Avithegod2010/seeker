@@ -15,7 +15,10 @@ enum class PieTheme {
 
 enum class PieTint { LILAC, MONO, OCEAN, SUNSET, VIOLET, CUSTOM }
 
-enum class PieMotion { FAN, SLIDE, SWEEP }
+enum class PieMotion { FAN, RIPPLE, CASCADE, FLIP, GATHER, SWEEP }
+
+/** The six soft cues a pick can make. Synthesised on device; no audio is bundled. */
+enum class SoundStyle { TILE, PEBBLE, GLASS, KEYS, NOIR, WOOD }
 
 enum class HubContent { CLOCK, DATE, BATTERY, ALARM, NOW_PLAYING, NONE }
 
@@ -49,6 +52,7 @@ data class LookConfig(
     val fillEdge: Boolean = true,
     val centre: HubContent = HubContent.CLOCK,
     val sound: Boolean = false,
+    val soundStyle: SoundStyle = SoundStyle.PEBBLE,
     val shadowPercent: Int = 28,
     val bevel: Boolean = false,
     val dimPercent: Int = 0,
@@ -197,7 +201,7 @@ fun PieTheme.preset(): ThemePreset = when (this) {
         cornerDp = 26,
         iconDp = 32,
         motionPercent = 90,
-        motion = PieMotion.SLIDE,
+        motion = PieMotion.GATHER,
         shadowPercent = 40,
         bevel = true,
         dimPercent = 12,
@@ -304,8 +308,66 @@ fun PieTint.label(): String = when (this) {
 
 fun PieMotion.label(): String = when (this) {
     PieMotion.FAN -> "Fan"
-    PieMotion.SLIDE -> "Slide"
+    PieMotion.RIPPLE -> "Ripple"
+    PieMotion.CASCADE -> "Cascade"
+    PieMotion.FLIP -> "Flip"
+    PieMotion.GATHER -> "Gather"
     PieMotion.SWEEP -> "Sweep"
+}
+
+fun PieMotion.subtitle(): String = when (this) {
+    PieMotion.FAN -> "Opens as one"
+    PieMotion.RIPPLE -> "Middle first"
+    PieMotion.CASCADE -> "Slice by slice"
+    PieMotion.FLIP -> "Turns face up"
+    PieMotion.GATHER -> "Settles in"
+    PieMotion.SWEEP -> "Sweeps round"
+}
+
+fun PieMotion.glyph(): String = when (this) {
+    PieMotion.FAN -> "flare"
+    PieMotion.RIPPLE -> "track_changes"
+    PieMotion.CASCADE -> "stairs"
+    PieMotion.FLIP -> "flip"
+    PieMotion.GATHER -> "call_merge"
+    PieMotion.SWEEP -> "rotate_right"
+}
+
+/**
+ * Reads a stored motion name, including the retired `SLIDE` value, which is now
+ * [PieMotion.GATHER] (it described the same settle-in feel).
+ */
+fun parseMotion(name: String?): PieMotion? = when (name) {
+    null, "" -> null
+    "SLIDE" -> PieMotion.GATHER
+    else -> runCatching { PieMotion.valueOf(name) }.getOrNull()
+}
+
+fun SoundStyle.label(): String = when (this) {
+    SoundStyle.TILE -> "Tile"
+    SoundStyle.PEBBLE -> "Pebble"
+    SoundStyle.GLASS -> "Glass"
+    SoundStyle.KEYS -> "Keys"
+    SoundStyle.NOIR -> "Noir"
+    SoundStyle.WOOD -> "Wood"
+}
+
+fun SoundStyle.subtitle(): String = when (this) {
+    SoundStyle.TILE -> "A short, flat tick"
+    SoundStyle.PEBBLE -> "A soft round thud"
+    SoundStyle.GLASS -> "A clear little chime"
+    SoundStyle.KEYS -> "A two-step key click"
+    SoundStyle.NOIR -> "A low, muted tap"
+    SoundStyle.WOOD -> "A warm woody knock"
+}
+
+fun SoundStyle.glyph(): String = when (this) {
+    SoundStyle.TILE -> "grid_view"
+    SoundStyle.PEBBLE -> "blur_circular"
+    SoundStyle.GLASS -> "wine_bar"
+    SoundStyle.KEYS -> "piano"
+    SoundStyle.NOIR -> "nightlight"
+    SoundStyle.WOOD -> "forest"
 }
 
 fun HubContent.label(): String = when (this) {

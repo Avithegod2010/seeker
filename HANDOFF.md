@@ -2,6 +2,16 @@
 
 Read this with `AGENT.md`. This file is the task brief for the next agent.
 
+## Status (latest pass)
+
+Landed: the six motion styles with real `FanView` entrance animations and a
+replaying preview, the six synthesised sound styles (`SoundPlayer.kt`, no
+bundled audio, no lock), the motion Speed control wired to the real duration,
+and the card polish (44 dp bubbles, accent fill + check, press scale, staggered
+entrance). Still pending: on-device verification of all of the above, plus the
+other items in `AGENT.md`'s checklist (Blur, Frost, Band, Icon style, exact
+theme-card typography).
+
 ## Goal
 
 Make Seeker's Look screen feel as full and alive as Sensu's, and add the
@@ -55,9 +65,11 @@ that sound styles are not available.
   “In every theme” cards.
 - Preview is **visual only** — it must never open or run slices.
 - Themes: Expressive, Glass, Retro, Monolith, Noir, Dot, Midnight, Ember.
-- Motion currently has `PieMotion.FAN`, `SLIDE`, `SWEEP` only; the UI shows them
-  as chips, not the card list above.
-- Sound is a single on/off toggle; there are no sound styles.
+- Motion now has six card rows — `FAN`, `RIPPLE`, `CASCADE`, `FLIP`, `GATHER`,
+  `SWEEP` — each with its own real entrance animation in `FanView`, plus a
+  working Speed control. The retired stored value `SLIDE` reads as `GATHER`.
+- Sound is a master switch plus six synthesised styles (Tile, Pebble, Glass,
+  Keys, Noir, Wood) in `SoundPlayer.kt`.
 - Real controls already added: slice gap, outline width, shadow softness,
   depth, custom accent (hue/vividness/hex).
 - Commits through `ae28ee7`; build is green.
