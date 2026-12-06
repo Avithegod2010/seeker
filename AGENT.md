@@ -43,6 +43,7 @@ verify. Update it at every checkpoint. If a task is not here, it is not planned.
 | `e855526` | Look reshaped after the reference customizer |
 | `efe5ced` | Look portrait/landscape split like the reference |
 | `3d6f566` | Six motion styles, six synthesised sounds, livelier cards |
+| `c46d63a` | Landscape frame: no rail or preview cut at the screen edges |
 
 ## Look — exact-replica checklist
 

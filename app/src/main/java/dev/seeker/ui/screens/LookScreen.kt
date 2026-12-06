@@ -497,7 +497,7 @@ private fun SelectRow(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (selected) colors.text.copy(alpha = 0.78f) else colors.textMuted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -664,7 +664,7 @@ private fun LookPreview(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                FanView(ctx, style, insetPx, centeredStage = true).apply {
+                FanView(ctx, style, insetPx, centeredStage = true, clearWhenClosed = false).apply {
                     slices = PreviewSlices
                     labelText = "Home"
                     open = true
@@ -730,7 +730,14 @@ private fun ThemeCard(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    FanView(ctx, style, insetPx, hubTextScale = 0.72f, hubBias = 0.52f).apply {
+                    FanView(
+                        ctx,
+                        style,
+                        insetPx,
+                        hubTextScale = 0.72f,
+                        hubBias = 0.52f,
+                        clearWhenClosed = false,
+                    ).apply {
                         slices = PreviewSlices
                         labelText = "Home"
                         open = true

@@ -53,6 +53,9 @@ class FanView(
     private val hubBias: Float = 0.5f,
     /** Preview stage: hub at the bottom centre and the fan opening upward. */
     private val centeredStage: Boolean = false,
+    /** The overlay clears its own window when closed so no last frame is left
+     *  behind. A preview drawn inside a card must not punch through the card. */
+    private val clearWhenClosed: Boolean = true,
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -335,8 +338,11 @@ class FanView(
 
     override fun onDraw(canvas: Canvas) {
         if (openProgress <= 0.01f) {
-            // Same reason as the handle: clear, do not skip.
-            canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+            // The overlay must clear so its window never keeps a stale frame.
+            // A preview sits over a card and must leave that card visible.
+            if (clearWhenClosed) {
+                canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+            }
             return
         }
 
