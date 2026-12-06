@@ -98,11 +98,15 @@ fun SeekerCard(
 }
 
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = Seeker.colors.textMuted,
+        color = if (accent) Seeker.colors.accent else Seeker.colors.textMuted,
         modifier = modifier.padding(vertical = Dimens.s, horizontal = Dimens.xs),
     )
 }

@@ -7,6 +7,8 @@ enum class PieTheme {
     GLASS,
     RETRO,
     MONOLITH,
+    NOIR,
+    DOT,
     MIDNIGHT,
     EMBER,
 }
@@ -203,6 +205,38 @@ fun PieTheme.preset(): ThemePreset = when (this) {
         previewEnd = 0xFFD8D8DE.toInt(),
     )
 
+    PieTheme.NOIR -> ThemePreset(
+        label = "Noir",
+        mode = "Dark",
+        defaultTint = PieTint.MONO,
+        holePercent = 41,
+        cornerDp = 20,
+        iconDp = 30,
+        motionPercent = 100,
+        motion = PieMotion.FAN,
+        shadowPercent = 24,
+        bevel = false,
+        dimPercent = 8,
+        previewStart = 0xFF0B0B0D.toInt(),
+        previewEnd = 0xFF2A2A2E.toInt(),
+    )
+
+    PieTheme.DOT -> ThemePreset(
+        label = "Dot",
+        mode = "Dark",
+        defaultTint = PieTint.SUNSET,
+        holePercent = 40,
+        cornerDp = 22,
+        iconDp = 30,
+        motionPercent = 100,
+        motion = PieMotion.FAN,
+        shadowPercent = 30,
+        bevel = true,
+        dimPercent = 10,
+        previewStart = 0xFF0B0B0D.toInt(),
+        previewEnd = 0xFF3A0C0C.toInt(),
+    )
+
     PieTheme.MIDNIGHT -> ThemePreset(
         label = "Midnight",
         mode = "Dark",
@@ -345,6 +379,34 @@ private fun basePalette(theme: PieTheme): PiePalette = when (theme) {
         iconSelectedAlt = 0xFFFFFFFF.toInt(),
         hubText = 0xFFF7F7F8.toInt(),
         hubTextMuted = 0xB3F7F7F8.toInt(),
+    )
+
+    PieTheme.NOIR -> PiePalette(
+        slice = 0xFF0B0B0D.toInt(),
+        selected = 0xFFFFFFFF.toInt(),
+        hub = 0xFF0B0B0D.toInt(),
+        iconIdle = 0xFFF5F5F5.toInt(),
+        iconSelected = 0xFF0B0B0D.toInt(),
+        rim = 0xFFFFFFFF.toInt(),
+        sliceAlt = 0xFFF4F4F4.toInt(),
+        iconIdleAlt = 0xFF0B0B0D.toInt(),
+        iconSelectedAlt = 0xFFFFFFFF.toInt(),
+        hubText = 0xFFF7F7F7.toInt(),
+        hubTextMuted = 0xB3F7F7F7.toInt(),
+    )
+
+    PieTheme.DOT -> PiePalette(
+        slice = 0xFF0B0B0D.toInt(),
+        selected = 0xFFE02424.toInt(),
+        hub = 0xFF050506.toInt(),
+        iconIdle = 0xFFF2F2F2.toInt(),
+        iconSelected = 0xFFFFFFFF.toInt(),
+        rim = 0xFF2C2C31.toInt(),
+        sliceAlt = 0xFF141417.toInt(),
+        iconIdleAlt = 0xFFE2E2E2.toInt(),
+        iconSelectedAlt = 0xFFFFFFFF.toInt(),
+        hubText = 0xFFF5F5F5.toInt(),
+        hubTextMuted = 0xB3F5F5F5.toInt(),
     )
 
     PieTheme.MIDNIGHT -> PiePalette(

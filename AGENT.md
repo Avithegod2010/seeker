@@ -1,0 +1,123 @@
+# Seeker — agent plan and working rules
+
+This file is the single place for everything planned, in progress, or still to
+verify. Update it at every checkpoint. If a task is not here, it is not planned.
+
+## Working rules
+
+- Two overlay windows only: touchable handle (never resizes mid-gesture) and
+  non-touchable fan. The fan stops drawing when closed.
+- The **Look preview fan is visual only**. It is centred with the hub at the
+  bottom and never opens or runs anything. The real launcher fan stays
+  edge-anchored in the accessibility overlay.
+- Verify on the phone with `dumpsys` and real gestures; screenshots alone are not
+  proof. Test font scale 1.0 and 1.3; restore device settings afterwards.
+- Commit at every green checkpoint, run
+  `gitleaks detect --source . --log-opts="--all"`, push.
+- Author stays `Avithegod2010 <258314859+Avithegod2010@users.noreply.github.com>`.
+- Build: `$env:JAVA_HOME="$JAVA_HOME"; & "./gradlew" :app:assembleDebug --console=plain`.
+  Never use `gradlew`.
+- Device: test phone, serial `the test phone`;
+  screenshots need `-d 0`.
+- If another app takes the foreground (any other app), **let it be** and
+  come back later; do not fight it.
+- Never repackage, re-sign or redistribute Sensu. Decompiled code is for study
+  only (`the local decompile tree`, `docs/sensu-decompiled.md`).
+
+## Done and pushed
+
+| Commit | What |
+| --- | --- |
+| `7186622` | Rings: nested fan, child editor, persisted groups |
+| `aa34558` | Built-in rings: Apps, Actions, Now playing, Current app |
+| `4c36cb9` | Six themes, Look redesign, hub content |
+| `61fd41b` | Paged All apps + full haptic event set |
+| `5f8a41b` | Per-slice icon picker |
+| `92d1407` | Custom accent (hue, vividness, hex) |
+| `08c8526` | Floating name pill above the pointed slice |
+| `97cfe73` | Mixed ring children + All apps layer button |
+| `0315b3b` | Fan arc clamped so every slice is visible |
+| `9917be2` | Landscape rail + two-column Home |
+| `c9106f5` | Sensu decompiled evidence notes |
+| `ceb6069` | Extras revealed on overscroll past the child end |
+| `e855526` | Look reshaped after the reference customizer |
+| `efe5ced` | Look portrait/landscape split like the reference |
+
+## Look — exact-replica checklist
+
+Reference captured from the installed Sensu app and decompiled resources:
+`res/layout/aa.xml`, `res/layout-land/aa.xml`, `defpackage.EnumC1254`,
+`defpackage.EnumC1257`.
+
+Done:
+- [x] Title “Look”, subtitle “Pick a theme, then fine-tune it”
+- [x] Visual-only centred preview fan, hub at the bottom, Home pill above
+- [x] Horizontal Theme rail (two cards visible, second clipped)
+- [x] Accent-coloured section labels
+- [x] Separate card per control group (Color, Shape, Surface, Icons, Motion)
+- [x] Separate Reset card
+- [x] “In every theme” cards: Pie size, Fill the edge, Center, Sound
+- [x] Sound is an expandable row with On/Off, not a toggle row
+- [x] Noir and Dot themes added beside Expressive, Glass, Retro, Monolith,
+      Midnight, Ember
+- [x] Real Slice gap, Outline width, Shadow softness, Depth, Sweep motion
+- [x] Ranges aligned to the reference
+
+Still to do for a pixel-level match:
+- [ ] Verify the lower half (Reset, Pie size, Fill, Center, Sound) after the
+      another app released the foreground; screenshot portrait + landscape.
+- [ ] Decide on Sensu’s lock badges for Noir/Dot. We do not have a paywall; do
+      not fake one. Either keep them unlocked or mark them honestly as “extra”.
+- [ ] Add real **Blur** and **Frost** (background blur needs a renderer or
+      RenderEffect path; do not add dead sliders).
+- [ ] Add real **Band thickness** (slice radial thickness) without breaking the
+      hole ratio.
+- [ ] Add real **Icon style** (Filled/Outlined) only if the bundled font can
+      draw both; otherwise leave it out.
+- [ ] Add the remaining motion styles only when implemented: Flip, Gather,
+      Ripple, Cascade, Slice by slice, Opens as one.
+- [ ] Match theme-card typography exactly (Sensu hides the mode line on locked
+      cards; free cards keep it).
+- [ ] Compare title/subtitle/section-label sizes side by side and adjust if the
+      reference is smaller.
+
+## Remaining roadmap (in order)
+
+1. **Step 5 — Shizuku advanced access**: secure settings (grayscale, extra dim,
+   colour inversion, animation speed). Honest “Shizuku not installed” state.
+2. **Step 6 — Tier-B actions**: Wi-Fi/Bluetooth/data/location, alarms, timer,
+   page up/down, previous app, app info, force stop, clear recents, rotate,
+   screen timeout, keep awake, keyboard switch, assistant. Capability-gated.
+3. **Step 7 — Handle extras**: `Thread` shape, corner handles, “Hidden · still
+   works”. Corner handles need a second strip + exclusion rect.
+4. **Step 8 — finish depth**: Blur, Frost, Band, Icon style, remaining motion
+   styles (see Look checklist).
+5. **Step 9 — Reliability**: uptime/battery/recovery readout, keep-alive
+   foreground service + watchdog, scheduled auto-backup to Downloads
+   (daily/weekly/monthly) via WorkManager.
+6. **Step 10 — About**: privacy per permission, bug report intent, changelog,
+   first locale pass.
+
+## Reference / REA follow-ups
+
+- [ ] Map Sensu’s `ThemeStage` draw paths for Blur/Frost/Band so those controls
+      can be real.
+- [ ] Find the eight motion-style implementations in the decompiled tree and
+      decide which are worth porting.
+- [ ] Confirm the exact theme order and lock rules in Sensu’s theme list.
+- [ ] Keep `docs/sensu-rea-gaps.md` and `docs/sensu-decompiled.md` current.
+
+## Known traps
+
+1. Never resize an overlay window while a finger is down → `ACTION_CANCEL`.
+2. A translucent window keeps its last frame if `onDraw` returns early; clear
+   with `PorterDuff.CLEAR`.
+3. The back gesture is an input monitor; only `systemGestureExclusionRects`
+   stops it (200 dp cap, centred).
+4. After an APK reinstall the accessibility service can sit in “Binding
+   services”; force-stop/relaunch and re-toggle the service.
+5. Samsung’s Force stop dialog can take >2 s to appear; poll for OK.
+6. A left fan must build paths at the window edge and then mirror.
+7. The Look preview is not the launcher. Do not wire its touch to actions.
+8. Another app taking the foreground is expected on this test device; wait, do
+   not fight it.

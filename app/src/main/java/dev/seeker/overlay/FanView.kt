@@ -51,6 +51,8 @@ class FanView(
     private val hubTextScale: Float = 1f,
     /** 0.5 centres the hub; larger pushes the whole fan toward the card's bottom. */
     private val hubBias: Float = 0.5f,
+    /** Preview stage: hub at the bottom centre and the fan opening upward. */
+    private val centeredStage: Boolean = false,
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -310,11 +312,19 @@ class FanView(
             return
         }
 
-        val left = side == HandleSide.LEFT
-        val hubX = if (left) 0f else width - hubInset
-        val buildCx = if (left) width.toFloat() else hubX
+        val left = side == HandleSide.LEFT && !centeredStage
+        val hubX = when {
+            centeredStage -> width / 2f
+            left -> 0f
+            else -> width - hubInset
+        }
+        val buildCx = when {
+            centeredStage -> hubX
+            left -> width.toFloat()
+            else -> hubX
+        }
         val sign = if (left) -1f else 1f
-        val cy = height * hubBias
+        val cy = if (centeredStage) height * 0.80f else height * hubBias
 
         if (left) mirror.setScale(-1f, 1f, width / 2f, 0f)
 
@@ -323,7 +333,8 @@ class FanView(
         val total = fanTotal * spread
         // Sweep starts the arc further round and lets it settle into place.
         val sweepIn = if (style.motion == PieMotion.SWEEP) (1f - openProgress) * 38f else 0f
-        val start = fanStart + (fanTotal - total) / 2f + sweepIn
+        val startAngle = if (centeredStage) 180f else fanStart
+        val start = startAngle + (fanTotal - total) / 2f + sweepIn
 
         val base = style.radiusPx * when (style.motion) {
             PieMotion.FAN, PieMotion.SWEEP -> 0.90f + 0.10f * openProgress
@@ -446,8 +457,12 @@ class FanView(
         val height = dp(29f)
         val angle = Math.toRadians((start + (index + 0.5f) * sweep).toDouble())
         val radius = (innerBase + outerBase) / 2f
-        var x = hubX + sign * radius * cos(angle).toFloat()
-        var y = cy + radius * sin(angle).toFloat() - dp(36f)
+        var x = if (centeredStage) hubX else hubX + sign * radius * cos(angle).toFloat()
+        var y = if (centeredStage) {
+            cy - outerBase - dp(18f)
+        } else {
+            cy + radius * sin(angle).toFloat() - dp(36f)
+        }
         val viewW = this.width.toFloat()
         val viewH = this.height.toFloat()
         x = x.coerceIn(width / 2f + dp(4f), (viewW - width / 2f - dp(4f)).coerceAtLeast(width / 2f))
@@ -696,7 +711,7 @@ class FanView(
 
         // The hub sits on the screen edge, so the readout goes in the visible half
         // rather than on a half-clipped circle.
-        val textX = hubX - sign * innerBase * 0.46f
+        val textX = if (centeredStage) hubX else hubX - sign * innerBase * 0.46f
         val textAlpha = (alpha * ((openProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)).roundToInt()
 
         timePaint.color = palette.hubText

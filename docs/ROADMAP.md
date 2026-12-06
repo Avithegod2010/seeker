@@ -343,12 +343,17 @@ rail + customizer, with a 1.2:1 weight. The preview fan was biased toward the
 card bottom (`hubBias`) with a smaller radius so its bottom slice stays inside
 the rounded card, and the extra theme-name chip was removed.
 
-Device evidence: portrait and 2340×1080 landscape both render the split/stacked
-layout with the Home pill, the rail showing two cards with the second clipped at
-the edge, and the Customize groups reading Color, Shape, Surface, Icons, Motion,
-Reset Midnight, then In every theme. At font scale 1.3 labels stayed on one line
-and the rail/cards did not clip. Device restored to portrait, font 1.0 and
-auto-rotate on, with two Seeker windows and the service enabled.
+Second pass after capturing Sensu live: the hero preview is a **visual-only
+stage** with its hub at the bottom centre and the fan opening upward (not the
+edge-anchored launcher), section labels use the accent colour, every control
+group is its own card (Reset included), Sound is an expandable row with an
+On/Off summary, and Noir and Dot joined the theme rail.
+
+Device evidence: portrait showed the centred preview with the Home pill above
+it, accent section labels, the theme rail, and Color in its own card; landscape
+kept the split. The lower half (Reset, Pie size, Fill, Center, Sound) still needs
+a screenshot after another app released the foreground; the phone was busy, so
+that check is deferred and the code is unverified below the fold.
 
 ## Step 9 — Reliability and scheduled backup
 
