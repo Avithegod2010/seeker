@@ -320,7 +320,7 @@ pushing up past it changed the hub to `All apps 1/66` and drew the first page of
 app icons; the PAGE haptic fired. Releasing does not launch the child that landed
 under the finger. Portrait, font 1.0 and auto-rotate restored afterwards.
 
-## Look replica of the reference · implemented 2026-12-06, visual check pending
+## Look replica of the reference · done, verified 2026-12-06
 
 Reference layout decoded from `res/layout/aa.xml` and `b5.xml`: title "Look",
 subtitle "Pick a theme, then fine-tune it", a sticky live preview, a horizontal
@@ -335,8 +335,20 @@ Seeker's Look now uses the same shape: horizontal theme rail, live preview with
 the Home pill, the same group names and control wording. Added real Slice gap,
 Outline width, Shadow softness and Depth fields (store + backup + renderer), and
 a real Sweep motion. Ranges now match the reference where the control exists.
-The visual side-by-side and font-1.3 pass are still pending because the phone was
-locked at build time.
+
+Portrait and landscape follow the reference's two layout variants (`aa.xml` and
+`layout-land/aa.xml`): portrait stacks title, preview, theme rail and controls;
+landscape splits into a left title + live preview and a right scrollable theme
+rail + customizer, with a 1.2:1 weight. The preview fan was biased toward the
+card bottom (`hubBias`) with a smaller radius so its bottom slice stays inside
+the rounded card, and the extra theme-name chip was removed.
+
+Device evidence: portrait and 2340×1080 landscape both render the split/stacked
+layout with the Home pill, the rail showing two cards with the second clipped at
+the edge, and the Customize groups reading Color, Shape, Surface, Icons, Motion,
+Reset Midnight, then In every theme. At font scale 1.3 labels stayed on one line
+and the rail/cards did not clip. Device restored to portrait, font 1.0 and
+auto-rotate on, with two Seeker windows and the service enabled.
 
 ## Step 9 — Reliability and scheduled backup
 

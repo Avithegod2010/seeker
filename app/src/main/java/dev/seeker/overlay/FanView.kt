@@ -49,6 +49,8 @@ class FanView(
     private val hubInset: Float = 0f,
     /** Shrinks the hub readout for very small previews. */
     private val hubTextScale: Float = 1f,
+    /** 0.5 centres the hub; larger pushes the whole fan toward the card's bottom. */
+    private val hubBias: Float = 0.5f,
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -145,7 +147,7 @@ class FanView(
 
         val hubX = if (side == HandleSide.LEFT) 0f else width - hubInset
         val dx = event.x - hubX
-        val dy = event.y - height / 2f
+        val dy = event.y - height * hubBias
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
@@ -312,7 +314,7 @@ class FanView(
         val hubX = if (left) 0f else width - hubInset
         val buildCx = if (left) width.toFloat() else hubX
         val sign = if (left) -1f else 1f
-        val cy = height / 2f
+        val cy = height * hubBias
 
         if (left) mirror.setScale(-1f, 1f, width / 2f, 0f)
 

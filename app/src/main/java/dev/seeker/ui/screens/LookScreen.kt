@@ -3,6 +3,8 @@ package dev.seeker.ui.screens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -101,249 +104,316 @@ fun LookScreen() {
         expanded = if (expanded == key) null else key
     }
 
-    ScreenScaffold(
-        title = "Look",
-        subtitle = "Pick a theme, then fine-tune it",
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val wide = maxWidth > maxHeight
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val previewHeight = (screenHeight * 0.26f).coerceIn(180.dp, 260.dp)
-        LookPreview(look, previewHeight)
 
-        Spacer(Modifier.height(Dimens.xl))
-
-        SectionLabel("Theme")
-
-        val cardWidth = if (LocalConfiguration.current.screenWidthDp > 600) 220.dp else 168.dp
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(Dimens.m),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(end = Dimens.l),
-        ) {
-            items(PieTheme.entries, key = { it.name }) { theme ->
-                ThemeCard(
-                    theme = theme,
-                    look = look,
-                    selected = look.theme == theme,
-                    modifier = Modifier.width(cardWidth),
-                    onClick = { update(look.applyTheme(theme)) },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(Dimens.l))
-
-        SectionLabel("Customize ${look.theme.label()}")
-
-        SeekerCard(padding = 0.dp, modifier = Modifier.animateContentSize()) {
-            ControlRow(
-                icon = "palette",
-                title = "Color",
-                summary = "${look.tint.label()} · ${look.theme.mode()}",
-                expanded = isOpen("color"),
-                onToggle = { toggle("color") },
-            ) {
-                ColorChooser(look, ::update)
-            }
-            RowDivider()
-
-            ControlRow(
-                icon = "tune",
-                title = "Shape",
-                summary = "${look.holePercent}% hole · ${look.cornerDp} dp corners",
-                expanded = isOpen("shape"),
-                onToggle = { toggle("shape") },
-            ) {
-                SeekerSlider(
-                    title = "Center hole",
-                    valueText = "${look.holePercent}%",
-                    value = look.holePercent.toFloat(),
-                    range = LookConfig.HOLE_RANGE.start.toFloat()..LookConfig.HOLE_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(holePercent = it.toInt())) },
-                )
-                SeekerSlider(
-                    title = "Corner roundness",
-                    valueText = "${look.cornerDp} dp",
-                    value = look.cornerDp.toFloat(),
-                    range = LookConfig.CORNER_RANGE.start.toFloat()..LookConfig.CORNER_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(cornerDp = it.toInt())) },
-                )
-                SeekerSlider(
-                    title = "Slice gap",
-                    valueText = "${look.sliceGapDp} dp",
-                    value = look.sliceGapDp.toFloat(),
-                    range = LookConfig.GAP_RANGE.start.toFloat()..LookConfig.GAP_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(sliceGapDp = it.toInt())) },
-                )
-                SeekerSlider(
-                    title = "Outline width",
-                    valueText = "${look.outlineDp} dp",
-                    value = look.outlineDp.toFloat(),
-                    range = LookConfig.OUTLINE_RANGE.start.toFloat()..LookConfig.OUTLINE_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(outlineDp = it.toInt())) },
-                )
-            }
-            RowDivider()
-
-            ControlRow(
-                icon = "layers",
-                title = "Surface",
-                summary = "Shadow ${look.shadowPercent}% · ${if (look.bevel) "bevel" else "flat"} · dim ${look.dimPercent}%",
-                expanded = isOpen("surface"),
-                onToggle = { toggle("surface") },
-            ) {
-                SeekerSlider(
-                    title = "Shadow strength",
-                    valueText = "${look.shadowPercent}%",
-                    value = look.shadowPercent.toFloat(),
-                    range = LookConfig.SHADOW_RANGE.start.toFloat()..LookConfig.SHADOW_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(shadowPercent = it.toInt())) },
-                )
-                SeekerSlider(
-                    title = "Shadow softness",
-                    valueText = "${look.shadowSoftness}%",
-                    value = look.shadowSoftness.toFloat(),
-                    range = LookConfig.SOFTNESS_RANGE.start.toFloat()..LookConfig.SOFTNESS_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(shadowSoftness = it.toInt())) },
-                )
-                SeekerSlider(
-                    title = "Depth",
-                    valueText = "${look.depthPercent}%",
-                    value = look.depthPercent.toFloat(),
-                    range = LookConfig.DEPTH_RANGE.start.toFloat()..LookConfig.DEPTH_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(depthPercent = it.toInt())) },
-                )
-                MiniSwitchRow(
-                    title = "Bevel",
-                    subtitle = "A light edge across each slice",
-                    checked = look.bevel,
-                    onToggle = { update(look.copy(bevel = it)) },
-                )
-                SeekerSlider(
-                    title = "Dim behind the pie",
-                    valueText = "${look.dimPercent}%",
-                    value = look.dimPercent.toFloat(),
-                    range = LookConfig.DIM_RANGE.start.toFloat()..LookConfig.DIM_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(dimPercent = it.toInt())) },
-                )
-            }
-            RowDivider()
-
-            ControlRow(
-                icon = "apps",
-                title = "Icons",
-                summary = "${look.iconDp} dp",
-                expanded = isOpen("icons"),
-                onToggle = { toggle("icons") },
-            ) {
-                SeekerSlider(
-                    title = "Icon size",
-                    valueText = "${look.iconDp} dp",
-                    value = look.iconDp.toFloat(),
-                    range = LookConfig.ICON_RANGE.start.toFloat()..LookConfig.ICON_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(iconDp = it.toInt())) },
-                )
-            }
-            RowDivider()
-
-            ControlRow(
-                icon = "graphic_eq",
-                title = "Motion",
-                summary = "${look.motionPercent}% · ${look.motionPreset.label()}",
-                expanded = isOpen("motion"),
-                onToggle = { toggle("motion") },
-            ) {
-                SeekerSlider(
-                    title = "Speed",
-                    valueText = "${look.motionPercent}%",
-                    value = look.motionPercent.toFloat(),
-                    range = LookConfig.MOTION_RANGE.start.toFloat()..LookConfig.MOTION_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(motionPercent = it.toInt())) },
-                )
-                Spacer(Modifier.height(Dimens.s))
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
-                    PieMotion.entries.forEach { motion ->
-                        ChoiceChip(
-                            label = motion.label(),
-                            selected = look.motionPreset == motion,
-                            onClick = { update(look.copy(motionPreset = motion)) },
-                        )
-                    }
-                }
-            }
-            RowDivider()
-
-            ResetRow(look) { update(look.resetTheme()) }
-        }
-
-        SectionLabel("In every theme")
-
-        SeekerCard(padding = 0.dp, modifier = Modifier.animateContentSize()) {
-            Column(Modifier.padding(horizontal = Dimens.l, vertical = 10.dp)) {
-                SeekerSlider(
-                    title = "Pie size",
-                    valueText = "${look.radiusDp} dp",
-                    value = look.radiusDp.toFloat(),
-                    range = LookConfig.RADIUS_RANGE.start.toFloat()..LookConfig.RADIUS_RANGE.endInclusive.toFloat(),
-                    onValueChange = { update(look.copy(radiusDp = it.toInt())) },
-                )
-            }
-
-            RowDivider()
-
-            SwitchRow(
-                icon = "fullscreen",
-                title = "Fill the edge",
-                subtitle = "Slices spread along the whole edge, however many. The outer ring follows them.",
-                checked = look.fillEdge,
-                onToggle = { update(look.copy(fillEdge = it)) },
-            )
-
-            RowDivider()
-
-            ControlRow(
-                icon = "schedule",
-                title = "Center of the pie",
-                summary = look.centre.label(),
-                expanded = isOpen("centre"),
-                onToggle = { toggle("centre") },
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.s),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.s),
+        if (wide) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .padding(horizontal = Dimens.gutter),
                 ) {
-                    HubContent.entries.forEach { content ->
-                        ChoiceChip(
-                            label = content.label(),
-                            selected = look.centre == content,
-                            onClick = { update(look.copy(centre = content)) },
-                        )
-                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Look",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = colors.text,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Pick a theme, then fine-tune it",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    LookPreview(look, modifier = Modifier.weight(1f))
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Dimens.gutter),
+                ) {
+                    Spacer(Modifier.height(14.dp))
+                    ThemeSection(look, ::update)
+                    Spacer(Modifier.height(Dimens.l))
+                    SectionLabel("Customize ${look.theme.label()}")
+                    CustomizeSection(look, ::update, ::isOpen, ::toggle)
+                    Spacer(Modifier.height(Dimens.l))
+                    SectionLabel("In every theme")
+                    GlobalSection(look, ::update, ::isOpen, ::toggle)
+                    Spacer(Modifier.height(20.dp))
                 }
             }
+        } else {
+            ScreenScaffold(
+                title = "Look",
+                subtitle = "Pick a theme, then fine-tune it",
+            ) {
+                LookPreview(look, height = previewHeight)
 
-            RowDivider()
+                Spacer(Modifier.height(Dimens.xl))
 
-            SwitchRow(
-                icon = "volume_up",
-                title = "Sound",
-                subtitle = "A click when a slice fires.",
-                checked = look.sound,
-                onToggle = { update(look.copy(sound = it)) },
+                ThemeSection(look, ::update)
+
+                Spacer(Modifier.height(Dimens.l))
+
+                SectionLabel("Customize ${look.theme.label()}")
+
+                CustomizeSection(look, ::update, ::isOpen, ::toggle)
+
+                SectionLabel("In every theme")
+
+                GlobalSection(look, ::update, ::isOpen, ::toggle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSection(look: LookConfig, update: (LookConfig) -> Unit) {
+    SectionLabel("Theme")
+    val cardWidth = if (LocalConfiguration.current.screenWidthDp > 600) 150.dp else 168.dp
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.m),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(end = Dimens.l),
+    ) {
+        items(PieTheme.entries, key = { it.name }) { theme ->
+            ThemeCard(
+                theme = theme,
+                look = look,
+                selected = look.theme == theme,
+                modifier = Modifier.width(cardWidth),
+                onClick = { update(look.applyTheme(theme)) },
             )
         }
     }
 }
 
 @Composable
-private fun LookPreview(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
+private fun CustomizeSection(
+    look: LookConfig,
+    update: (LookConfig) -> Unit,
+    isOpen: (String) -> Boolean,
+    toggle: (String) -> Unit,
+) {
+    SeekerCard(padding = 0.dp, modifier = Modifier.animateContentSize()) {
+        ControlRow(
+            icon = "palette",
+            title = "Color",
+            summary = "${look.tint.label()} · ${look.theme.mode()}",
+            expanded = isOpen("color"),
+            onToggle = { toggle("color") },
+        ) {
+            ColorChooser(look, update)
+        }
+        RowDivider()
+
+        ControlRow(
+            icon = "tune",
+            title = "Shape",
+            summary = "${look.holePercent}% hole · ${look.cornerDp} dp corners",
+            expanded = isOpen("shape"),
+            onToggle = { toggle("shape") },
+        ) {
+            SeekerSlider(
+                title = "Center hole",
+                valueText = "${look.holePercent}%",
+                value = look.holePercent.toFloat(),
+                range = LookConfig.HOLE_RANGE.start.toFloat()..LookConfig.HOLE_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(holePercent = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Corner roundness",
+                valueText = "${look.cornerDp} dp",
+                value = look.cornerDp.toFloat(),
+                range = LookConfig.CORNER_RANGE.start.toFloat()..LookConfig.CORNER_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(cornerDp = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Slice gap",
+                valueText = "${look.sliceGapDp} dp",
+                value = look.sliceGapDp.toFloat(),
+                range = LookConfig.GAP_RANGE.start.toFloat()..LookConfig.GAP_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(sliceGapDp = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Outline width",
+                valueText = "${look.outlineDp} dp",
+                value = look.outlineDp.toFloat(),
+                range = LookConfig.OUTLINE_RANGE.start.toFloat()..LookConfig.OUTLINE_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(outlineDp = it.toInt())) },
+            )
+        }
+        RowDivider()
+
+        ControlRow(
+            icon = "layers",
+            title = "Surface",
+            summary = "Shadow ${look.shadowPercent}% · ${if (look.bevel) "bevel" else "flat"} · dim ${look.dimPercent}%",
+            expanded = isOpen("surface"),
+            onToggle = { toggle("surface") },
+        ) {
+            SeekerSlider(
+                title = "Shadow strength",
+                valueText = "${look.shadowPercent}%",
+                value = look.shadowPercent.toFloat(),
+                range = LookConfig.SHADOW_RANGE.start.toFloat()..LookConfig.SHADOW_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(shadowPercent = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Shadow softness",
+                valueText = "${look.shadowSoftness}%",
+                value = look.shadowSoftness.toFloat(),
+                range = LookConfig.SOFTNESS_RANGE.start.toFloat()..LookConfig.SOFTNESS_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(shadowSoftness = it.toInt())) },
+            )
+            SeekerSlider(
+                title = "Depth",
+                valueText = "${look.depthPercent}%",
+                value = look.depthPercent.toFloat(),
+                range = LookConfig.DEPTH_RANGE.start.toFloat()..LookConfig.DEPTH_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(depthPercent = it.toInt())) },
+            )
+            MiniSwitchRow(
+                title = "Bevel",
+                subtitle = "A light edge across each slice",
+                checked = look.bevel,
+                onToggle = { update(look.copy(bevel = it)) },
+            )
+            SeekerSlider(
+                title = "Dim behind the pie",
+                valueText = "${look.dimPercent}%",
+                value = look.dimPercent.toFloat(),
+                range = LookConfig.DIM_RANGE.start.toFloat()..LookConfig.DIM_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(dimPercent = it.toInt())) },
+            )
+        }
+        RowDivider()
+
+        ControlRow(
+            icon = "apps",
+            title = "Icons",
+            summary = "${look.iconDp} dp",
+            expanded = isOpen("icons"),
+            onToggle = { toggle("icons") },
+        ) {
+            SeekerSlider(
+                title = "Icon size",
+                valueText = "${look.iconDp} dp",
+                value = look.iconDp.toFloat(),
+                range = LookConfig.ICON_RANGE.start.toFloat()..LookConfig.ICON_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(iconDp = it.toInt())) },
+            )
+        }
+        RowDivider()
+
+        ControlRow(
+            icon = "graphic_eq",
+            title = "Motion",
+            summary = "${look.motionPercent}% · ${look.motionPreset.label()}",
+            expanded = isOpen("motion"),
+            onToggle = { toggle("motion") },
+        ) {
+            SeekerSlider(
+                title = "Speed",
+                valueText = "${look.motionPercent}%",
+                value = look.motionPercent.toFloat(),
+                range = LookConfig.MOTION_RANGE.start.toFloat()..LookConfig.MOTION_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(motionPercent = it.toInt())) },
+            )
+            Spacer(Modifier.height(Dimens.s))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.s)) {
+                PieMotion.entries.forEach { motion ->
+                    ChoiceChip(
+                        label = motion.label(),
+                        selected = look.motionPreset == motion,
+                        onClick = { update(look.copy(motionPreset = motion)) },
+                    )
+                }
+            }
+        }
+        RowDivider()
+
+        ResetRow(look) { update(look.resetTheme()) }
+    }
+}
+
+@Composable
+private fun GlobalSection(
+    look: LookConfig,
+    update: (LookConfig) -> Unit,
+    isOpen: (String) -> Boolean,
+    toggle: (String) -> Unit,
+) {
+    SeekerCard(padding = 0.dp, modifier = Modifier.animateContentSize()) {
+        Column(Modifier.padding(horizontal = Dimens.l, vertical = 10.dp)) {
+            SeekerSlider(
+                title = "Pie size",
+                valueText = "${look.radiusDp} dp",
+                value = look.radiusDp.toFloat(),
+                range = LookConfig.RADIUS_RANGE.start.toFloat()..LookConfig.RADIUS_RANGE.endInclusive.toFloat(),
+                onValueChange = { update(look.copy(radiusDp = it.toInt())) },
+            )
+        }
+        RowDivider()
+        SwitchRow(
+            icon = "fullscreen",
+            title = "Fill the edge",
+            subtitle = "Slices spread along the whole edge, however many. The outer ring follows them.",
+            checked = look.fillEdge,
+            onToggle = { update(look.copy(fillEdge = it)) },
+        )
+        RowDivider()
+        ControlRow(
+            icon = "schedule",
+            title = "Center of the pie",
+            summary = look.centre.label(),
+            expanded = isOpen("centre"),
+            onToggle = { toggle("centre") },
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.s),
+                verticalArrangement = Arrangement.spacedBy(Dimens.s),
+            ) {
+                HubContent.entries.forEach { content ->
+                    ChoiceChip(
+                        label = content.label(),
+                        selected = look.centre == content,
+                        onClick = { update(look.copy(centre = content)) },
+                    )
+                }
+            }
+        }
+        RowDivider()
+        SwitchRow(
+            icon = "volume_up",
+            title = "Sound",
+            subtitle = "A click when a slice fires.",
+            checked = look.sound,
+            onToggle = { update(look.copy(sound = it)) },
+        )
+    }
+}
+
+@Composable
+private fun LookPreview(
+    look: LookConfig,
+    height: androidx.compose.ui.unit.Dp? = null,
+    modifier: Modifier = Modifier,
+) {
     val colors = Seeker.colors
     val density = LocalDensity.current
     val preset = look.theme.preset()
     val shape = RoundedCornerShape(Radii.hero)
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight())
             .clip(shape)
             .background(
                 Brush.linearGradient(
@@ -352,14 +422,14 @@ private fun LookPreview(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
             )
             .border(1.dp, colors.outline, shape),
     ) {
-        val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.50f, maxHeight.toPx() * 0.42f) }
+        val radiusPx = with(density) { minOf(maxWidth.toPx() * 0.50f, maxHeight.toPx() * 0.36f) }
         val style = look.toStyle(radiusPx, density.density)
         val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 14.dp.toPx() }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                FanView(ctx, style, insetPx).apply {
+                FanView(ctx, style, insetPx, hubBias = 0.56f).apply {
                     slices = PreviewSlices
                     labelText = "Home"
                     open = true
@@ -372,31 +442,6 @@ private fun LookPreview(look: LookConfig, height: androidx.compose.ui.unit.Dp) {
                 view.open = true
             },
         )
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 12.dp)
-                .clip(CircleShape)
-                .background(colors.surface.copy(alpha = 0.82f))
-                .border(1.dp, colors.outline, CircleShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(Color(paletteFor(look.theme, look.tint, look.customAccent).selected)),
-            )
-            Text(
-                text = look.theme.label(),
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.text,
-                maxLines = 1,
-            )
-        }
     }
 }
 
@@ -431,14 +476,14 @@ private fun ThemeCard(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(108.dp)
+                .height(124.dp)
                 .background(
                     Brush.linearGradient(
                         listOf(Color(preset.previewStart), Color(preset.previewEnd)),
                     ),
                 ),
         ) {
-            val radiusPx = with(density) { maxHeight.toPx() * 0.56f }
+            val radiusPx = with(density) { maxHeight.toPx() * 0.46f }
             val style = cardLook.toStyle(radiusPx, density.density)
                 .copy(iconPx = 17f * density.density)
             val insetPx = radiusPx * style.holeRatio * 0.97f + with(density) { 8.dp.toPx() }
@@ -446,7 +491,7 @@ private fun ThemeCard(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    FanView(ctx, style, insetPx, hubTextScale = 0.72f).apply {
+                    FanView(ctx, style, insetPx, hubTextScale = 0.72f, hubBias = 0.52f).apply {
                         slices = PreviewSlices
                         labelText = "Home"
                         open = true
