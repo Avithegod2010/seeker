@@ -74,12 +74,21 @@ Still to do for a pixel-level match:
       hole ratio.
 - [ ] Add real **Icon style** (Filled/Outlined) only if the bundled font can
       draw both; otherwise leave it out.
-- [ ] Add the remaining motion styles only when implemented: Flip, Gather,
-      Ripple, Cascade, Slice by slice, Opens as one.
+- [ ] **Motion styles** as a card list, with real animation for all six:
+      Fan (opens as one), Ripple (middle first), Cascade (slice by slice),
+      Flip (turns face up), Gather (settles in), Sweep (sweeps round).
+      Currently only Fan/Slide/Sweep exist and are shown as chips.
+- [ ] **Sound styles** (Tile, Pebble, Glass, Keys, Noir, Wood) with real audio,
+      or omit honestly. Sensu locks them; Seeker has no paywall.
+- [ ] Re-run the preview animation when the motion/theme changes, so the choice
+      is visible.
 - [ ] Match theme-card typography exactly (Sensu hides the mode line on locked
       cards; free cards keep it).
 - [ ] Compare title/subtitle/section-label sizes side by side and adjust if the
       reference is smaller.
+
+A detailed brief for the next agent is in `HANDOFF.md`. Read it before starting
+the motion/sound work.
 
 ## Remaining roadmap (in order)
 
