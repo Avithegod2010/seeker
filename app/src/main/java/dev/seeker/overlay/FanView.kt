@@ -352,7 +352,7 @@ class FanView(
             else -> hubX
         }
         val sign = if (left) -1f else 1f
-        val cy = if (centeredStage) height * 0.80f else height * hubBias
+        val cy = if (centeredStage) height * 0.775f else height * hubBias
 
         if (left) mirror.setScale(-1f, 1f, width / 2f, 0f)
 

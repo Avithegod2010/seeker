@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -119,19 +120,26 @@ fun SeekerRoot() {
             }
 
             if (landscape) {
-                Row(modifier = Modifier.fillMaxSize()) {
+                // One inset frame for the whole landscape layout: the rail is a
+                // floating panel and the content stops short of the screen edge,
+                // so neither is sliced flat by the display or the gesture bar.
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     SeekerNavRail(
                         selected = selected,
                         onSelect = { selected = it },
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .navigationBarsPadding(),
+                        modifier = Modifier.fillMaxHeight(),
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .statusBarsPadding()
-                            .navigationBarsPadding(),
+                            .fillMaxHeight(),
                     ) {
                         content()
                     }
@@ -228,6 +236,8 @@ private fun SeekerNavRail(
     Column(
         modifier = modifier
             .width(132.dp)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(28.dp))
             .background(colors.surfaceHigh)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 10.dp),

@@ -42,6 +42,7 @@ verify. Update it at every checkpoint. If a task is not here, it is not planned.
 | `ceb6069` | Extras revealed on overscroll past the child end |
 | `e855526` | Look reshaped after the reference customizer |
 | `efe5ced` | Look portrait/landscape split like the reference |
+| `3d6f566` | Six motion styles, six synthesised sounds, livelier cards |
 
 ## Look — exact-replica checklist
 
