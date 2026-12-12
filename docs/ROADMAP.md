@@ -24,12 +24,11 @@ Non-negotiables: no network permission, no analytics, no accounts, MIT, private 
 
 ## Environment (this machine)
 
-- Build: `$env:JAVA_HOME="$JAVA_HOME"; & "./gradlew" :app:assembleDebug --console=plain`
-- Do **not** use `gradlew` (would download a 140 MB distribution).
-- Device: Samsung test phone, Android 17 / API 37, 1080×2340 @480dpi, serial
-  `the test phone`.
-- Always pin the serial; another device also appears on adb.
-- Screenshots need the display id: `adb -s $s shell screencap -d 0 /sdcard/x.png`.
+- Build: CI runs `:app:assembleDebug` on every push; the project's agents use
+  the central cloud builder rather than a local Gradle.
+- Device: a Samsung test phone, Android 17 / API 37, 1080×2340 @480dpi.
+- If several devices are attached, pin the one under test.
+- Screenshots use plain `adb shell screencap -p /sdcard/x.png`.
 - Touch injection only works when the whole gesture runs in one shell session:
   `adb shell "input motionevent DOWN x y; sleep 0.2; input motionevent MOVE x y; sleep 0.2; input motionevent UP x y"`.
   Separate `adb shell input motionevent` calls drop the stream.

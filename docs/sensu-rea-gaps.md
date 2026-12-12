@@ -6,8 +6,8 @@ are already in `docs/evidence.md`; do not repeat that pass.
 
 ## Method and provenance
 
-- Target: `com.piyush.pie`, pulled from the test phone's installed copy to
-  `the pulled APK` (4,716,027 bytes).
+- Target: `com.piyush.pie`, pulled from the test phone's installed copy
+  (4,716,027 bytes; the APK is not published).
 - SHA-256: `19AA70DA2CE66A80445ED2F8586431BACDCF61B74BCF7665B87CAA1FF2E5AA59`.
 - REA CLI 7.0.0 with jadx-headless-mcp 0.8.0
   (`4B9A01C23845C123C217840182D2B5F2C26A7CA20DEC3D08810B310FC80A2372`,
@@ -16,7 +16,7 @@ are already in `docs/evidence.md`; do not repeat that pass.
   (2,816 archive entries); `inspect_android_package` `ev_b065ef3830519dfbd90193820b20e6d375e6dc1dd23ea1f2bff253b23945ac49`
   (package `com.piyush.pie`, 0.1.3 / code 5, minSdk 32, target 36, 2,667 classes,
   940 resources, 20 components); `trace_android_references` for haptics
-  `ev_…` in `the local haptic reference dump`.
+  `ev_…` in the local haptic reference dump (not published).
 
 ## Observed differences
 

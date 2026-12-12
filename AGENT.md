@@ -15,14 +15,13 @@ verify. Update it at every checkpoint. If a task is not here, it is not planned.
 - Commit at every green checkpoint, run
   `gitleaks detect --source . --log-opts="--all"`, push.
 - Author stays `Avithegod2010 <258314859+Avithegod2010@users.noreply.github.com>`.
-- Build: `$env:JAVA_HOME="$JAVA_HOME"; & "./gradlew" :app:assembleDebug --console=plain`.
-  Never use `gradlew`.
-- Device: test phone, serial `the test phone`;
-  screenshots need `-d 0`.
-- If another app takes the foreground (any other app), **let it be** and
-  come back later; do not fight it.
+- Build: CI (`.github/workflows/build.yml`) assembles a debug APK on every push.
+  Agents on this project use the central cloud builder, never a local Gradle.
+- Device: a Samsung test phone, 1080×2340 at 480 dpi.
+- If another app takes the foreground, **let it be** and come back later; do not
+  fight it.
 - Never repackage, re-sign or redistribute Sensu. Decompiled code is for study
-  only (`the local decompile tree`, `docs/sensu-decompiled.md`).
+  only (see `docs/sensu-decompiled.md`).
 
 ## Done and pushed
 

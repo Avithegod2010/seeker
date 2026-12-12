@@ -1,7 +1,7 @@
 # Sensu — decompiled evidence
 
 Target: `com.piyush.pie` 0.1.3 (code 5), APK pulled from the test phone
-(`the pulled APK`, SHA-256
+(the APK is not published; SHA-256
 `19AA70DA2CE66A80445ED2F8586431BACDCF61B74BCF7665B87CAA1FF2E5AA59`).
 REA 7.0.0 + jadx-headless-mcp 0.8.0. The APK was never executed. These are
 observations from the shipped artifact, not source code and not copied into
