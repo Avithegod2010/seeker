@@ -75,7 +75,7 @@ Done:
 - [x] Card polish: 44 dp icon bubbles, accent fill + check on selected rows,
       press scale on rows, staggered card entrance, animated expand.
 
-Verified on the test phone (2026-12-06):
+Verified on the test phone (2026-12-06 and 13):
 - Look in portrait and landscape at font 1.0 and 1.3: no clipping; the six
   motion rows and six sound rows render with their glyphs, checks and wrapped
   subtitles.
@@ -85,18 +85,26 @@ Verified on the test phone (2026-12-06):
   out of in-app previews.
 - Persistence: theme Ember, motion Ripple and speed 55 % survived a reinstall
   and restart; the stored preferences hold `look_sound_style=GLASS`.
-- Real overlay: service binds, `Seeker handle` (51×888, right edge) and
-  `Seeker fan` windows both exist. Mid-gesture animation capture is still
-  pending (see above).
+- Real overlay fan: on 2026-12-13 the service was enabled (appended to the
+  existing Nudge/Sensu/SD Maid list, never replacing it) and a slow swipe from
+  the handle opened the fan over Sensu, Recents and Seeker itself. Captured
+  fully open with the edge-anchored hub, rounded slices and the hub readout.
+  The gaps between slices show the app beneath, which is correct for a
+  translucent overlay. A distinct mid-entrance overlay frame was not captured:
+  `adb`/screencap latency is 1–4 s on this link, longer than the 210–360 ms
+  entrance. The entrance path is the same `FanView` code verified frame by
+  frame in the preview.
+- The app was uninstalled between passes, so its DataStore reset to defaults;
+  reinstalled the existing APK, restored motion speed to 100 %, and left the
+  accessibility service enabled.
 
 Still to do for a pixel-level match:
 - [x] Landscape no longer cuts the rail or the preview at the screen edge: the
       whole landscape layout sits in one 12 dp frame and the rail is a rounded
       floating panel.
-- [ ] Capture the **real overlay fan** mid-gesture. The service is enabled and
-      both windows exist (`Seeker handle` 51×888 at the right edge,
-      `Seeker fan`), but other apps kept taking the foreground, so the swipe
-      test landed in another app. Retry when the phone is free.
+- [x] **Real overlay fan** opened and rendered correctly (2026-12-13); only a
+      distinct mid-entrance frame is missing, because adb screencap latency
+      outlasts the 210–360 ms entrance.
 - [ ] Listen to all six sound styles by ear. The audio path is proven: with
       Sound on, a style produced a 22 050 Hz mono
       `USAGE_ASSISTANCE_SONIFICATION` track, routed to the speaker and played

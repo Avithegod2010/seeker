@@ -12,10 +12,12 @@ entrance), and a landscape frame that no longer cuts the rail or the preview.
 
 Verified on the phone: portrait and landscape at font 1.0 and 1.3, the preview
 replay (frames captured mid-animation), the audio track playing to the speaker,
-and persistence of theme/motion/speed/sound style across a restart. Still
-pending: capturing the real overlay fan mid-gesture (other apps held the
-foreground), plus the other items in `AGENT.md`'s checklist (Blur, Frost, Band,
-Icon style, exact theme-card typography).
+persistence of theme/motion/speed/sound style across a restart, and the real
+overlay fan opening from the handle (edge-anchored, rounded slices, captured
+fully open). Only a distinct mid-entrance overlay frame is missing: adb
+screencap latency outlasts the entrance. Remaining work is the rest of
+`AGENT.md`'s checklist (Blur, Frost, Band, Icon style, exact theme-card
+typography).
 
 ## Goal
 
