@@ -74,6 +74,12 @@ Done:
 - [x] Motion **Speed** now scales the real entrance duration (it was unused).
 - [x] Card polish: 44 dp icon bubbles, accent fill + check on selected rows,
       press scale on rows, staggered card entrance, animated expand.
+- [x] Theme cards show the theme name only, like the reference (the mode line
+      is gone).
+- [x] **Frost** on Glass, 0–100, stored as `look_frost`. It drives the glass
+      fill opacity and a white tint; 40 is the default and leaves the theme
+      exactly as it looked before. The slider only appears for Glass, the one
+      surface a frost value can change.
 
 Verified on the test phone (2026-12-06 and 13):
 - Look in portrait and landscape at font 1.0 and 1.3: no clipping; the six
@@ -97,6 +103,12 @@ Verified on the test phone (2026-12-06 and 13):
 - The app was uninstalled between passes, so its DataStore reset to defaults;
   reinstalled the existing APK, restored motion speed to 100 %, and left the
   accessibility service enabled.
+- 2026-12-13: the cloud build of the Frost + typography change compiled
+  (`GRADLE_OK: true`, request `req-20261212-214636-84e7db`) but GitHub
+  refused the artifact upload — "Artifact storage quota has been hit". The APK
+  is therefore not installed and the change is **compile-verified only**, not
+  seen on the phone. Free space or wait for the 6–12 h recalculation, then
+  rebuild and finish the visual pass.
 
 Still to do for a pixel-level match:
 - [x] Landscape no longer cuts the rail or the preview at the screen edge: the
@@ -111,12 +123,22 @@ Still to do for a pixel-level match:
       to completion (logcat + `audio_hw`).
 - [ ] Decide on Sensu’s lock badges for Noir/Dot. We do not have a paywall; do
       not fake one. Either keep them unlocked or mark them honestly as “extra”.
-- [ ] Add real **Blur** and **Frost** (background blur needs a renderer or
-      RenderEffect path; do not add dead sliders).
-- [ ] Add real **Band thickness** (slice radial thickness) without breaking the
-      hole ratio.
-- [ ] Add real **Icon style** (Filled/Outlined) only if the bundled font can
-      draw both; otherwise leave it out.
+- [x] **Frost** (see above).
+- [ ] **Blur** — deferred on purpose. Sensu records its own content into a
+      quarter-size RenderNode and applies `RenderEffect.createBlurEffect`
+      (C0825 / EdgeStage), i.e. a backdrop blur. An accessibility overlay cannot
+      read the app behind it without `AccessibilityService.takeScreenshot`
+      (async, can fail on secure windows) or cross-window blur, which is
+      unproven for `TYPE_ACCESSIBILITY_OVERLAY` on this device. A slider
+      without one of those would be dead, so it stays out until the capture
+      path is designed.
+- [ ] **Band thickness** — deferred. The reference range is 16–48 dp
+      (EnumC1257 BAND), but its size/hole/band relationship is unresolved in the
+      decompiled renderer. Our hole % already sets the band width
+      (radius × (1 − hole)), so a second slider would duplicate it.
+- [ ] **Icon style** (Filled/Outlined) stays out: the bundled
+      `MaterialIconsRound-Regular.otf` has one filled face; there is no
+      outlined cut to switch to.
 - [ ] Match theme-card typography exactly (Sensu hides the mode line on locked
       cards; free cards keep it).
 - [ ] Compare title/subtitle/section-label sizes side by side and adjust if the

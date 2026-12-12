@@ -126,6 +126,7 @@ object BackupManager {
         put("outlineDp", outlineDp)
         put("shadowSoftness", shadowSoftness)
         put("depthPercent", depthPercent)
+        put("frostPercent", frostPercent)
     }
 
     private fun AppSettings.toJson(): JSONObject = JSONObject().apply {
@@ -182,6 +183,7 @@ object BackupManager {
             outlineDp = optInt("outlineDp", defaults.outlineDp),
             shadowSoftness = optInt("shadowSoftness", defaults.shadowSoftness),
             depthPercent = optInt("depthPercent", defaults.depthPercent),
+            frostPercent = optInt("frostPercent", defaults.frostPercent),
         )
     }
 

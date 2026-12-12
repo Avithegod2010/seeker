@@ -293,7 +293,8 @@ private fun CustomizeSection(
                 ControlRow(
                     icon = "layers",
                     title = "Surface",
-                    summary = "Shadow ${look.shadowPercent}% · ${if (look.bevel) "bevel" else "flat"} · dim ${look.dimPercent}%",
+                    summary = "Shadow ${look.shadowPercent}% · ${if (look.bevel) "bevel" else "flat"} · dim ${look.dimPercent}%" +
+                        (if (look.theme == PieTheme.GLASS) " · frost ${look.frostPercent}%" else ""),
                     expanded = isOpen("surface"),
                     onToggle = { toggle("surface") },
                 ) {
@@ -324,6 +325,16 @@ private fun CustomizeSection(
                         checked = look.bevel,
                         onToggle = { update(look.copy(bevel = it)) },
                     )
+                    // Glass surfaces are the only ones a frost value can change.
+                    if (look.theme == PieTheme.GLASS) {
+                        SeekerSlider(
+                            title = "Frost",
+                            valueText = "${look.frostPercent}%",
+                            value = look.frostPercent.toFloat(),
+                            range = LookConfig.FROST_RANGE.start.toFloat()..LookConfig.FROST_RANGE.endInclusive.toFloat(),
+                            onValueChange = { update(look.copy(frostPercent = it.toInt())) },
+                        )
+                    }
                     SeekerSlider(
                         title = "Dim behind the pie",
                         valueText = "${look.dimPercent}%",
@@ -765,12 +776,6 @@ private fun ThemeCard(
                     color = colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = preset.mode,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted,
-                    maxLines = 1,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -601,8 +601,17 @@ class FanView(
             }
 
             if (style.glass) {
-                fill.color = if (chosen) palette.selected else baseColor
-                fill.alpha = (sliceAlpha * (if (chosen) 0.82f else 0.28f)).roundToInt()
+                // Frost drives the glass surface: clear at 0, dense at 100.
+                // 40 is the design default, so the theme looks unchanged there.
+                val frost = (style.frostPercent / 100f).coerceIn(0f, 1f)
+                val whiten = ((style.frostPercent - 40) / 60f).coerceIn(0f, 1f)
+                fill.color = if (chosen) {
+                    palette.selected
+                } else {
+                    blend(baseColor, android.graphics.Color.WHITE, whiten * 0.35f)
+                }
+                val glassAlpha = if (chosen) 0.70f + 0.30f * frost else 0.14f + 0.35f * frost
+                fill.alpha = (sliceAlpha * glassAlpha).roundToInt()
                 canvas.drawPath(path, fill)
             } else {
                 fill.color = blend(baseColor, palette.selected, growth)

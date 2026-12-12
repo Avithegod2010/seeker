@@ -49,6 +49,7 @@ class LookConfigStore(private val context: Context) {
                 outlineDp = prefs[Outline] ?: defaults.outlineDp,
                 shadowSoftness = prefs[Softness] ?: defaults.shadowSoftness,
                 depthPercent = prefs[Depth] ?: defaults.depthPercent,
+                frostPercent = prefs[Frost] ?: defaults.frostPercent,
             )
         }
 
@@ -74,6 +75,7 @@ class LookConfigStore(private val context: Context) {
             prefs[Outline] = config.outlineDp
             prefs[Softness] = config.shadowSoftness
             prefs[Depth] = config.depthPercent
+            prefs[Frost] = config.frostPercent
         }
     }
 
@@ -98,5 +100,6 @@ class LookConfigStore(private val context: Context) {
         val Outline = intPreferencesKey("look_outline")
         val Softness = intPreferencesKey("look_softness")
         val Depth = intPreferencesKey("look_depth")
+        val Frost = intPreferencesKey("look_frost")
     }
 }

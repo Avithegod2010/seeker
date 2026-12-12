@@ -63,6 +63,8 @@ data class LookConfig(
     val outlineDp: Int = 1,
     /** Softer shadows spread further and stay lighter. */
     val shadowSoftness: Int = 50,
+    /** How frosted the glass surfaces are, 0..100. */
+    val frostPercent: Int = 40,
     /** How far the shadow sits below the slice. */
     val depthPercent: Int = 30,
 ) {
@@ -78,6 +80,7 @@ data class LookConfig(
         val OUTLINE_RANGE = 0..4
         val SOFTNESS_RANGE = 0..100
         val DEPTH_RANGE = 0..100
+        val FROST_RANGE = 0..100
     }
 }
 
@@ -100,6 +103,7 @@ data class PieStyle(
     val outlinePx: Float = 0f,
     val shadowSoftness: Int = 50,
     val depthPercent: Int = 30,
+    val frostPercent: Int = 40,
 )
 
 /** Shared conversion, so the overlay and every preview derive the same pixels. */
@@ -121,6 +125,7 @@ fun LookConfig.toStyle(radiusPx: Float, density: Float): PieStyle = PieStyle(
     outlinePx = outlineDp * density,
     shadowSoftness = shadowSoftness,
     depthPercent = depthPercent,
+    frostPercent = frostPercent,
 )
 
 /* ---------------------------------------------------------------------------------------------
