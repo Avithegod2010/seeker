@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The build never needs to push; keep the token out of .git/config.
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
