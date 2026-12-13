@@ -102,12 +102,13 @@ Verified on the test phone (2026-12-06 and 13):
 - The app was uninstalled between passes, so its DataStore reset to defaults;
   reinstalled the existing APK, restored motion speed to 100 %, and left the
   accessibility service enabled.
-- 2026-12-13: the cloud build of the Frost + typography change compiled
-  (`GRADLE_OK: true`, request `req-20261212-214636-84e7db`) but GitHub
-  refused the artifact upload — "Artifact storage quota has been hit". The APK
-  is therefore not installed and the change is **compile-verified only**, not
-  seen on the phone. Free space or wait for the 6–12 h recalculation, then
-  rebuild and finish the visual pass.
+- 2026-12-14: Frost and the theme-card change verified on the phone. The
+  private builder's artifacts still hit GitHub's storage quota, so the APK came
+  from the public repo's CI run (`b08347f`) and was re-signed with the local
+  debug keystore (`apksigner`, cert `a9fc7fe0…`) so it installed over the old
+  build without wiping data. Frost 4 % is nearly clear, 95 % dense and white;
+  the value survived a force-stop/restart, and the Surface summary shows
+  "frost n%" only for Glass.
 
 Still to do for a pixel-level match:
 - [x] Landscape no longer cuts the rail or the preview at the screen edge: the
@@ -143,8 +144,8 @@ Still to do for a pixel-level match:
 - [ ] Compare title/subtitle/section-label sizes side by side and adjust if the
       reference is smaller.
 
-A detailed brief for the next agent is in `HANDOFF.md`. Read it before starting
-the motion/sound work.
+Everything still to ship, in priority order, lives in `docs/BACKLOG.md`.
+A detailed brief for the next agent is in `HANDOFF.md`.
 
 ## Remaining roadmap (in order)
 
