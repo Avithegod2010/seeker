@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import dev.seeker.core.Privileged
 import dev.seeker.core.Setup
 import dev.seeker.overlay.MediaSessions
 import dev.seeker.overlay.SeekerNotificationListener
@@ -110,7 +111,7 @@ class ActionDispatcher(private val service: AccessibilityService) {
         "timer" -> startTimer(5 * 60)
         "auto_rotate" -> toggleAutoRotate()
         "screen_timeout" -> cycleScreenTimeout()
-        "keep_awake" -> false // Needs secure settings; arrives with Shizuku.
+        "keep_awake" -> false // Run asynchronously through Shizuku; see EdgeOverlay.
 
         "scroll_down" -> scrollPage(forward = true)
         "scroll_up" -> scrollPage(forward = false)
@@ -139,8 +140,15 @@ class ActionDispatcher(private val service: AccessibilityService) {
         action.id == "app_force_stop" && !canReadWindows() ->
             "Force stop needs screen reading, which is off"
 
-        action.id == "keep_awake" ->
-            "Keep awake needs Shizuku advanced access, which is not set up yet"
+        action.id == "keep_awake" -> when (Privileged.state()) {
+            Privileged.State.NOT_RUNNING ->
+                "Keep awake needs Shizuku, which isn't running"
+
+            Privileged.State.NEEDS_PERMISSION ->
+                "Keep awake needs Shizuku access — allow it in Settings › Advanced access"
+
+            Privileged.State.GRANTED -> null
+        }
 
         action.id in setOf("scroll_down", "scroll_up", "clear_recents") && !canReadWindows() ->
             "${action.label} needs screen reading, which is off"
@@ -157,7 +165,7 @@ class ActionDispatcher(private val service: AccessibilityService) {
         Capability.ACCESSIBILITY -> true
         Capability.WRITE_SETTINGS -> Settings.System.canWrite(service)
         Capability.NOTIFICATION_LISTENER -> Setup.notificationAccess(service)
-        Capability.PRIVILEGED -> false
+        Capability.PRIVILEGED -> Privileged.state() == Privileged.State.GRANTED
     }
 
     fun hasTorch(): Boolean = runCatching {

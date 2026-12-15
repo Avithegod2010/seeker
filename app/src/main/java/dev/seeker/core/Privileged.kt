@@ -95,6 +95,10 @@ object Privileged {
         Settings.Secure.getInt(context.contentResolver, toggle.key, 0) != 0
     }.getOrDefault(false)
 
+    fun isKeepAwakeOn(context: Context): Boolean = runCatching {
+        Settings.Global.getInt(context.contentResolver, "stay_on_while_plugged_in", 0) != 0
+    }.getOrDefault(false)
+
     fun animationSpeed(context: Context): Speed {
         val current = runCatching {
             Settings.Global.getFloat(
@@ -118,6 +122,15 @@ object Privileged {
         }
         val value = if (on) "1" else "0"
         run(context, "settings put secure ${toggle.key} $value", onResult)
+    }
+
+    fun setKeepAwake(context: Context, on: Boolean, onResult: (Boolean) -> Unit) {
+        if (state() != State.GRANTED) {
+            onResult(false)
+            return
+        }
+        val value = if (on) "7" else "0"
+        run(context, "settings put global stay_on_while_plugged_in $value", onResult)
     }
 
     fun setAnimationSpeed(context: Context, speed: Speed, onResult: (Boolean) -> Unit) {

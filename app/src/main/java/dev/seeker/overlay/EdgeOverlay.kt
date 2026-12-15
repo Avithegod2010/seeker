@@ -13,6 +13,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
+import dev.seeker.core.Privileged
 import dev.seeker.core.action.Action
 import dev.seeker.core.action.ActionDispatcher
 import dev.seeker.core.action.ActionRegistry
@@ -791,6 +792,19 @@ class EdgeOverlay(private val service: AccessibilityService) : HandleStrip.Liste
                 dispatcher.reasonFor(action)
                     ?: "${action.label} needs a permission Seeker does not have yet",
             )
+            return
+        }
+
+        if (action.id == "keep_awake") {
+            val next = !Privileged.isKeepAwakeOn(service)
+            Privileged.setKeepAwake(service, next) { ok ->
+                if (!ok) {
+                    Log.w(TAG, "action failed: keep_awake")
+                    toast("Couldn't change Keep awake")
+                } else {
+                    toast(if (next) "Keep awake on" else "Keep awake off")
+                }
+            }
             return
         }
 
