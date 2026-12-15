@@ -149,8 +149,8 @@ A detailed brief for the next agent is in `HANDOFF.md`.
 
 ## Remaining roadmap (in order)
 
-1. **Step 5 — Shizuku advanced access** (code shipped 2026-12-15, CI pending;
-   on-device pass pending): grayscale, colour inversion, extra dim and animation
+1. **Step 5 — Shizuku advanced access** (code shipped 2026-12-15, CI green at
+   `ab835af`; on-device pass pending): grayscale, colour inversion, extra dim and animation
    speed via Shizuku; honest "Shizuku isn't running" / Allow / granted states in
    Settings → Advanced access.
 2. **Step 6 — Tier-B actions** (code shipped 2026-12-15, CI green at `ac3f1f9`;

@@ -72,6 +72,8 @@ Every action capability-gated with an honest "needs X" state.
 - [ ] On-device pass with Shizuku actually running (it is not installed or
       started on the test phone): check the not-running state, Allow, each
       toggle, speed, and that revoking permission returns to the honest state.
+      Code is CI-green (`ab835af`, 2026-12-15); writes use a Shizuku user
+      service because `newProcess` is private in API 13.1.5.
 
 ### Step 9 — reliability
 - [ ] Foreground keep-alive service + watchdog that rebinds the accessibility
