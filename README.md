@@ -4,7 +4,14 @@ Edge controls for Android: swipe in from the side of the screen and a fan of sli
 
 Seeker is a clean-room reimplementation of the edge-pie interaction model, built from scratch in Kotlin and Jetpack Compose. No ads, no accounts, no analytics, no network permission. MIT licensed.
 
-![Seeker on a phone](docs/screenshot-home.png)
+<p align="center">
+  <img src="docs/screenshots/look.png" width="250" alt="Look screen with the live preview fan">
+  <img src="docs/screenshots/glass-frost.png" width="250" alt="Glass theme with Frost">
+  <img src="docs/screenshots/motion.png" width="250" alt="Motion styles">
+</p>
+<p align="center"><sub>Look &middot; Glass with Frost &middot; Motion styles</sub></p>
+
+![Seeker Home](docs/screenshot-home.png)
 
 ## What it does
 
@@ -24,7 +31,11 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Eight handle shapes.** Pill, three, beads, glow, drop, moon, tab and aurora, plus length, thickness, height, colour and visibility. Left edge is fully supported, with the fan mirrored and the text unmirrored.
 
-**Eight themes.** Expressive, Glass, Retro, Monolith, Noir, Dot, Midnight and Ember. Each one carries its own palette, geometry, surface and motion, and the Look screen previews every theme with the real renderer. Shadow, bevel, dim, icon size, accent, Fan/Slide/Sweep motion, pie size, edge fill and click-on-fire are yours to adjust — including your own accent by hue, vividness or hex. Dynamic colour takes the app accent from the wallpaper.
+**Eight themes.** Expressive, Glass, Retro, Monolith, Noir, Dot, Midnight and Ember. Each one carries its own palette, geometry, surface and motion, and the Look screen previews every theme with the real renderer. Fine-tune shadow strength, softness, depth, bevel and dim; slice gap, outline width, corners and hole; icon size; pie size and edge fill; sound on or off; and your own accent by hue, vividness or hex. Glass has its own Frost control. Dynamic colour takes the app accent from the wallpaper.
+
+**Six motion styles.** Fan opens the slices as one, Ripple starts in the middle, Cascade deals them slice by slice, Flip turns each face up, Gather settles them in from outside and Sweep rotates the arc home. The Look preview replays the entrance when you change style or theme, and Speed scales the real duration.
+
+**Six sound styles.** Tile, Pebble, Glass, Keys, Noir and Wood are short soft cues synthesised on the device at the moment you open the fan, change layer or fire a slice. Nothing is bundled or copied, there is no paywall, and sound stays off until you turn it on.
 
 **A hub that earns its space.** Clock, date, battery percentage, next alarm or the current track and artist, all drawn in the centre of the pie with contrast chosen by the theme.
 
@@ -42,7 +53,7 @@ One permission draws and acts: the accessibility service hosts the overlay, perf
 
 ## Status
 
-The ten original parts are complete, and the follow-up roadmap's first three steps — rings, their built-in groups, and the richer hub — are done, along with paged all-apps continuation and a full haptic event set.
+The ten original parts are complete. The follow-up roadmap has delivered rings and their built-in groups, the richer hub, paged all-apps continuation, the haptic event set, the Look motion and sound styles, and Frost. What is next is tracked in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 | Part | Scope | State |
 | --- | --- | --- |
@@ -60,6 +71,9 @@ The ten original parts are complete, and the follow-up roadmap's first three ste
 | 12 | Built-in rings: Apps, Actions, Now playing, Current app | done |
 | 13 | Look: six themes, surface/motion controls, hub content | done |
 | 14 | Paged all-apps continuation and haptic event set | done |
+| 15 | Look: six motion styles with real entrances and replaying preview | done |
+| 16 | Look: six synthesised sound styles, Speed control, card polish | done |
+| 17 | Frost for Glass, reference-style theme cards, landscape frame fix | done |
 
 ## Requirements
 
@@ -82,6 +96,10 @@ export SEEKER_KEYSTORE_PASSWORD=...
 export SEEKER_KEY_ALIAS=seeker
 ./gradlew :app:assembleRelease
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and [SECURITY.md](SECURITY.md) for reporting a vulnerability privately. The shipping list lives in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Licence
 

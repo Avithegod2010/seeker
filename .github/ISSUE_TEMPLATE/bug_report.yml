@@ -1,0 +1,59 @@
+name: Bug report
+description: Something behaves differently from what the docs say.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please redact device serials, notification text and anything personal before posting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      placeholder: The fan opened but ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Swipe from the handle to ...
+        3. Lift on ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: e.g. Pixel 8, Android 15
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Seeker version
+      placeholder: release tag or commit
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Overlay and gestures
+        - Rings and all apps
+        - Actions
+        - Look and themes
+        - Handle
+        - Settings and backup
+        - Other
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or logs (optional)
+      description: Crop the status bar or redact anything personal.

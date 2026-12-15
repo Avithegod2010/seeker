@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Avithegod2010/seeker/security/advisories/new
+    about: Please report vulnerabilities privately, not as public issues.
+  - name: What is planned next
+    url: https://github.com/Avithegod2010/seeker/blob/main/docs/BACKLOG.md
+    about: Check the shipping backlog before opening a feature request.
