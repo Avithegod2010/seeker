@@ -77,11 +77,6 @@
             </intent-filter>
         </service>
 
-        <!-- Hosted by Shizuku (shell/root) to write the secure settings in Advanced access. -->
-        <service
-            android:name=".core.PrivilegedService"
-            android:exported="false" />
-
         <!-- The local binder the Shizuku app talks to; only Shizuku itself can query it. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

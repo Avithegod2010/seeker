@@ -3,8 +3,12 @@ package dev.seeker.core
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import rikka.shizuku.Shizuku
 import kotlin.math.abs
@@ -131,20 +135,26 @@ object Privileged {
         Shizuku.UserServiceArgs(ComponentName(context, PrivilegedService::class.java))
             .daemon(false)
             .processNameSuffix("privileged")
-            .version(1)
+            .debuggable((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+            .version(2)
 
     private fun run(context: Context, command: String, onResult: (Boolean) -> Unit) {
         val app = context.applicationContext
         val args = serviceArgs(app)
         var done = false
         lateinit var connection: ServiceConnection
+        val main = Handler(Looper.getMainLooper())
 
         fun finish(ok: Boolean) {
             if (done) return
             done = true
+            main.removeCallbacksAndMessages(timeoutToken)
             runCatching { Shizuku.unbindUserService(args, connection, true) }
-            onResult(ok)
+            main.post { onResult(ok) }
         }
+
+        val timeoutToken = Any()
+        main.postAtTime({ finish(false) }, timeoutToken, SystemClock.uptimeMillis() + 8000L)
 
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
