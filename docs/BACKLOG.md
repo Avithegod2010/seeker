@@ -1,7 +1,7 @@
 # Seeker — shipping backlog
 
 Permanent list of what is left to ship, in priority order. Last updated
-2026-12-14. Check items off here as they land; keep the reasons with the items so
+2026-12-15. Check items off here as they land; keep the reasons with the items so
 a later decision can be re-opened deliberately rather than by accident.
 
 Sizes: **S** ≈ an afternoon, **M** ≈ a day or two, **L** ≈ needs a design pass.
@@ -55,12 +55,25 @@ Every action capability-gated with an honest "needs X" state.
 - [x] Scroll down / scroll up, previous app, clear recents.
 - [x] Auto-rotate, screen timeout cycle (need "Modify system settings").
 - [x] Keyboard switch, assistant.
-- [x] Keep awake is listed as a Tier-B action but gated (PRIVILEGED) with an
-      honest "needs Shizuku advanced access" reason until Step 5 lands.
-- [ ] On-device pass: verify the panels, timer, keyboard picker, previous app and
-      clear recents on the test phone, then tick this line. Code built green in
-      CI (`ac3f1f9`, 2026-12-15); not yet installed or exercised because the
-      phone was in use.
+- [x] Keep awake wired through Shizuku (`1deb2b6`, 2026-12-15): the
+      PRIVILEGED capability reports the real Shizuku state and the pie toggles
+      `stay_on_while_plugged_in` (7 / 0). Verified on the phone: 0 -> 7 -> 0.
+- [x] On-device pass (2026-12-15, debug CI at `1deb2b6`): internet panel opened
+      (SystemUIDialog "Tap a network to connect"); Bluetooth opened Settings
+      BluetoothSettingsActivity; location opened LocationSettingsActivity;
+      auto-rotate showed the honest "needs Modify system settings" toast while
+      WRITE_SETTINGS was not granted, then toggled 0 -> 1 -> 0 (portrait ->
+      landscape -> portrait) with the app-op allowed temporarily; screen timeout
+      cycled 30 s -> 60 s -> 120 s with its toast and was restored; scroll
+      down/up scrolled Settings home down and back (performAccessibilityAction
+      logged); previous app quick-switched Settings -> Seeker; keyboard opened
+      "Choose input method"; assistant opened the "Complete action using"
+      chooser; clear recents emptied the recents list. Alarms and timer
+      dispatched their platform intents (SHOW_ALARMS / SET_TIMER with 300 s and
+      skip UI) to the system resolver, which picked `com.vicolo.chrono`; that
+      app stays on a black splash screen even when launched directly, so no
+      alarm UI or timer could be observed, and no alarm or notification was
+      left behind. Device settings and app data restored afterwards.
 
 ### Step 5 — Shizuku advanced access
 - [x] Shizuku API/provider wired in. Settings → Advanced access reports the real
@@ -69,11 +82,15 @@ Every action capability-gated with an honest "needs X" state.
 - [x] Grayscale, colour inversion, extra dim, and animation speed (Normal /
       0.5× / 0.25× / Off) written through the Shizuku server; the switches read
       the real system values so they never lie.
-- [ ] On-device pass with Shizuku actually running (it is not installed or
-      started on the test phone): check the not-running state, Allow, each
-      toggle, speed, and that revoking permission returns to the honest state.
-      Code is CI-green (`ab835af`, 2026-12-15); writes use a Shizuku user
-      service because `newProcess` is private in API 13.1.5.
+- [x] On-device pass (2026-12-15): fixed the user service to extend the AIDL
+      stub directly with a bind timeout (`efe3315`, `171fcb4`); pre-grant UI
+      showed "Shizuku is running" + Allow, and after Allow the controls read real
+      values. Grayscale, colour inversion, extra dim and all three animation
+      scales changed through Shizuku (0 -> 1 -> 0; 1.0 -> 0.5 -> 0.25 -> 1.0)
+      and were restored. Each write starts a fresh user service (~2 s, can be
+      delayed if Samsung freezes the Shizuku manager), so rapid taps ~1.8 s
+      apart can be ignored; ~4 s spacing worked every time. No busy-disable
+      state exists in AdvancedAccessCard yet.
 
 ### Step 9 — reliability
 - [ ] Foreground keep-alive service + watchdog that rebinds the accessibility

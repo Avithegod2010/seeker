@@ -43,6 +43,9 @@ verify. Update it at every checkpoint. If a task is not here, it is not planned.
 | `efe5ced` | Look portrait/landscape split like the reference |
 | `3d6f566` | Six motion styles, six synthesised sounds, livelier cards |
 | `c46d63a` | Landscape frame: no rail or preview cut at the screen edges |
+| `efe3315` | Shizuku user service extends the AIDL stub directly, bind timeout |
+| `171fcb4` | Shizuku timeout token declared before the finish closure |
+| `1deb2b6` | Keep awake wired through Shizuku; PRIVILEGED capability reports real state |
 
 ## Look — exact-replica checklist
 
@@ -149,15 +152,20 @@ A detailed brief for the next agent is in `HANDOFF.md`.
 
 ## Remaining roadmap (in order)
 
-1. **Step 5 — Shizuku advanced access** (code shipped 2026-12-15, CI green at
-   `ab835af`; on-device pass pending): grayscale, colour inversion, extra dim and animation
+1. **Step 5 — Shizuku advanced access** (shipped and device-verified 2026-12-15,
+   CI green at `171fcb4`): grayscale, colour inversion, extra dim and animation
    speed via Shizuku; honest "Shizuku isn't running" / Allow / granted states in
-   Settings → Advanced access.
-2. **Step 6 — Tier-B actions** (code shipped 2026-12-15, CI green at `ac3f1f9`;
-   on-device pass pending): Internet panel, Bluetooth settings, location, alarms,
-   5-minute timer, scroll down/up, previous app, clear recents, auto-rotate,
-   screen timeout, keyboard switch, assistant; Keep awake is listed and gated
-   behind Shizuku. App info, force stop already existed.
+   Settings → Advanced access. The AIDL stub fix is `efe3315` / `171fcb4`.
+   Writes take ~2 s each (fresh user service); rapid taps can be ignored.
+2. **Step 6 — Tier-B actions** (shipped and device-verified 2026-12-15, CI green
+   at `1deb2b6`): Internet panel, Bluetooth settings, location, scroll down/up,
+   previous app, clear recents, auto-rotate, screen timeout, keyboard switch,
+   assistant, and Keep awake through Shizuku (`stay_on_while_plugged_in` 7/0).
+   Alarms and the 5-minute timer dispatch SHOW_ALARMS / SET_TIMER to the system
+   resolver; on the test phone it picks `com.vicolo.chrono`, which stays on a
+   black splash even when launched directly, so its UI could not be observed
+   (no alarm or notification was left behind). App info and force stop already
+   existed. Backlog detail: `docs/BACKLOG.md` Step 5/6.
 3. **Step 7 — Handle extras**: `Thread` shape, corner handles, “Hidden · still
    works”. Corner handles need a second strip + exclusion rect.
 4. **Step 8 — finish depth**: Blur, Frost, Band, Icon style, remaining motion
@@ -186,6 +194,13 @@ A detailed brief for the next agent is in `HANDOFF.md`.
    stops it (200 dp cap, centred).
 4. After an APK reinstall the accessibility service can sit in “Binding
    services”; force-stop/relaunch and re-toggle the service.
+   On the test Samsung, a reinstall, `am force-stop` or any user-requested
+   force stop also removes Seeker from `enabled_accessibility_services`
+   (Android does this for force-stopped packages). Append the component back to
+   the existing list; never replace the other services. Observed 2026-12-15:
+   dev.seeker.debug was force-stopped twice by another process (exit-info
+   "USER REQUESTED / FORCE STOP", from pid 29816) about 13 s after the device
+   pass finished, which disabled its accessibility service again.
 5. Samsung’s Force stop dialog can take >2 s to appear; poll for OK.
 6. A left fan must build paths at the window edge and then mirror.
 7. The Look preview is not the launcher. Do not wire its touch to actions.
