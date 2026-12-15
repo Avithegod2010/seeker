@@ -144,6 +144,7 @@ object Privileged {
         var done = false
         lateinit var connection: ServiceConnection
         val main = Handler(Looper.getMainLooper())
+        val timeoutToken = Any()
 
         fun finish(ok: Boolean) {
             if (done) return
@@ -153,7 +154,6 @@ object Privileged {
             main.post { onResult(ok) }
         }
 
-        val timeoutToken = Any()
         main.postAtTime({ finish(false) }, timeoutToken, SystemClock.uptimeMillis() + 8000L)
 
         connection = object : ServiceConnection {
