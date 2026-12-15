@@ -42,8 +42,9 @@ short and strict.
 
 ## Tests
 
-CI compiles and lints. Unit tests for pure logic such as `PieGeometry` and
-`BackupManager` are welcome and run with `./gradlew :app:testDebugUnitTest`.
+CI compiles, runs the unit tests and lints. Unit tests for pure logic such as
+`PieGeometry` and `LookConfig` live under `app/src/test` and run with
+`./gradlew :app:testDebugUnitTest`.
 
 ## Pull requests
 

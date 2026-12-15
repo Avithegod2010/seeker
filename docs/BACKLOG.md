@@ -117,9 +117,10 @@ Every action capability-gated with an honest "needs X" state.
 
 ## P2 — engineering quality
 
-- [ ] Unit tests for `PieGeometry` (hit testing, arcs), `BackupManager`
-  (encode/decode round-trip, old versions) and ring resolution. Pure Kotlin, no
-  device needed.
+- [x] Unit tests for `PieGeometry` hit testing and `LookConfig` (legacy motion
+  mapping, labels, theme reset), running in CI (2026-12-15).
+- [ ] Unit tests for `BackupManager` (encode/decode round-trip, old versions)
+  and ring resolution; those need Robolectric or a pure-JSON helper.
 - [ ] CI gate: unit tests + ktlint + lint on every push; keep the APK artifact.
 - [ ] Screenshot pipeline for the README and for visual diffs.
 - [ ] **Cache gradients in `FanView`.** It builds `LinearGradient` /
