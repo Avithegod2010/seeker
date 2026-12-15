@@ -237,8 +237,8 @@ object ActionRegistry {
         ),
         Action(
             id = "bluetooth",
-            label = "Bluetooth panel",
-            hint = "Pair and switch Bluetooth devices",
+            label = "Bluetooth",
+            hint = "Opens Bluetooth settings",
             icon = "bluetooth",
             category = ActionCategory.DEVICE,
         ),

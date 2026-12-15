@@ -9,7 +9,6 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.session.PlaybackState
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -254,14 +253,8 @@ class ActionDispatcher(private val service: AccessibilityService) {
 
     private fun startActivity(action: String): Boolean = startActivity(Intent(action))
 
-    private fun openBluetoothPanel(): Boolean {
-        val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Settings.Panel.ACTION_BLUETOOTH
-        } else {
-            Settings.ACTION_BLUETOOTH_SETTINGS
-        }
-        return startActivity(action)
-    }
+    /** No Bluetooth panel action exists in the SDK; settings is the public route. */
+    private fun openBluetoothPanel(): Boolean = startActivity(Settings.ACTION_BLUETOOTH_SETTINGS)
 
     private fun openAlarms(): Boolean = startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
 

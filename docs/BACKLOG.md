@@ -50,7 +50,7 @@ Sizes: **S** ≈ an afternoon, **M** ≈ a day or two, **L** ≈ needs a design 
 
 ### Step 6 — Tier-B actions
 Every action capability-gated with an honest "needs X" state.
-- [x] Internet panel (Wi-Fi and mobile data), Bluetooth panel, location settings.
+- [x] Internet panel (Wi-Fi and mobile data), Bluetooth settings, location settings.
 - [x] Alarms, 5-minute timer.
 - [x] Scroll down / scroll up, previous app, clear recents.
 - [x] Auto-rotate, screen timeout cycle (need "Modify system settings").
