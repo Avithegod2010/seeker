@@ -52,9 +52,7 @@ import dev.seeker.ui.sheets.AppPauseSheet
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GridView
@@ -416,10 +414,7 @@ private fun AdvancedAccessCard() {
                         subtitle = toggle.hint,
                         checked = toggles[toggle] == true,
                         onToggle = { on ->
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) {
-                                    Privileged.setToggle(context, toggle, on)
-                                }
+                            Privileged.setToggle(context, toggle, on) { ok ->
                                 refresh()
                                 message = if (ok) null else "Couldn't change ${toggle.label}"
                             }
@@ -443,10 +438,7 @@ private fun AdvancedAccessCard() {
                             label = option.label,
                             selected = speed == option,
                             onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) {
-                                        Privileged.setAnimationSpeed(option)
-                                    }
+                                Privileged.setAnimationSpeed(context, option) { ok ->
                                     refresh()
                                     message = if (ok) null else "Couldn't change the animation speed"
                                 }

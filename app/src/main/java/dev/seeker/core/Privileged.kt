@@ -1,7 +1,10 @@
 package dev.seeker.core
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.IBinder
 import android.provider.Settings
 import rikka.shizuku.Shizuku
 import kotlin.math.abs
@@ -12,8 +15,8 @@ import kotlin.math.abs
  * permission first, and [state] reports the truth so the UI can tell "Shizuku is
  * not running" apart from "Seeker is not allowed yet".
  *
- * Nothing here reaches the network; Shizuku is a local binder to a service the
- * user started themselves over ADB or root.
+ * Writes run in [PrivilegedService], a Shizuku user service hosted in the
+ * Shizuku process (shell or root). Nothing here reaches the network.
  */
 object Privileged {
 
@@ -54,6 +57,7 @@ object Privileged {
     /** What the phone actually says right now. */
     fun state(): State = runCatching {
         if (!Shizuku.pingBinder()) return State.NOT_RUNNING
+        if (Shizuku.isPreV11()) return State.NEEDS_PERMISSION
         if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
             State.GRANTED
         } else {
@@ -99,21 +103,62 @@ object Privileged {
     }
 
     /* ---------------------------------------------------------------------------------------
-     * Writes: only through the Shizuku server, which runs as shell or root.
+     * Writes: one command at a time through the Shizuku-hosted service.
+     * The callback always fires once, on the main thread.
      * ------------------------------------------------------------------------------------- */
 
-    fun setToggle(context: Context, toggle: Toggle, on: Boolean): Boolean {
-        if (state() != State.GRANTED) return false
-        return shell("settings", "put", "secure", toggle.key, if (on) "1" else "0")
+    fun setToggle(context: Context, toggle: Toggle, on: Boolean, onResult: (Boolean) -> Unit) {
+        if (state() != State.GRANTED) {
+            onResult(false)
+            return
+        }
+        val value = if (on) "1" else "0"
+        run(context, "settings put secure ${toggle.key} $value", onResult)
     }
 
-    fun setAnimationSpeed(speed: Speed): Boolean {
-        if (state() != State.GRANTED) return false
-        return animationKeys.all { key -> shell("settings", "put", "global", key, speed.value) }
+    fun setAnimationSpeed(context: Context, speed: Speed, onResult: (Boolean) -> Unit) {
+        if (state() != State.GRANTED) {
+            onResult(false)
+            return
+        }
+        val command = animationKeys.joinToString(" && ") {
+            "settings put global $it ${speed.value}"
+        }
+        run(context, command, onResult)
     }
 
-    private fun shell(vararg args: String): Boolean = runCatching {
-        val process = Shizuku.newProcess(arrayOf(*args), null, null) ?: return false
-        process.waitFor() == 0
-    }.getOrDefault(false)
+    private fun serviceArgs(context: Context): Shizuku.UserServiceArgs =
+        Shizuku.UserServiceArgs(ComponentName(context, PrivilegedService::class.java))
+            .daemon(false)
+            .processNameSuffix("privileged")
+            .version(1)
+
+    private fun run(context: Context, command: String, onResult: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        val args = serviceArgs(app)
+        var done = false
+        lateinit var connection: ServiceConnection
+
+        fun finish(ok: Boolean) {
+            if (done) return
+            done = true
+            runCatching { Shizuku.unbindUserService(args, connection, true) }
+            onResult(ok)
+        }
+
+        connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                val service = IPrivilegedService.Stub.asInterface(binder)
+                val ok = runCatching { service?.run(command) == true }.getOrDefault(false)
+                finish(ok)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                finish(false)
+            }
+        }
+
+        val bound = runCatching { Shizuku.bindUserService(args, connection) }.isSuccess
+        if (!bound) finish(false)
+    }
 }
