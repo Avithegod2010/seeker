@@ -70,6 +70,17 @@ object AppIcons {
         "piano" to 0xe521,
         "nightlight" to 0xf03d,
         "forest" to 0xea99,
+        "location_on" to 0xe0c8,
+        "alarm" to 0xe855,
+        "timer" to 0xe425,
+        "keyboard" to 0xe312,
+        "assistant" to 0xe39f,
+        "clear_all" to 0xe0b8,
+        "swap_horiz" to 0xe8d4,
+        "arrow_upward" to 0xe5d8,
+        "arrow_downward" to 0xe5db,
+        "hourglass_empty" to 0xe88b,
+        "wb_sunny" to 0xe430,
     )
 
     /** A label and group for every verified codepoint in the bundled font.

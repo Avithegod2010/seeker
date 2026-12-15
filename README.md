@@ -23,7 +23,7 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **Haptics.** Press, slice crossing, ring open, action fire, page change and cancel each have their own vibration rhythm, scaled by Light / Medium / Strength and switchable off. Devices without a vibrator fall back to the system's view feedback rather than pretending.
 
-**30 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications, media-session play/pause, next and previous, and force stop, app info and notification settings for the app in front. Each declares what it needs, so anything unavailable says so instead of failing silently.
+**44 actions.** Home, back, recents, quick settings, notification shade, split screen, lock, screenshot, power menu, torch, brightness, adaptive brightness, volume up/down/mute/panel, play-pause, next, previous, app drawer, open URL, web search, clear notifications, media-session play/pause, next and previous, and force stop, app info and notification settings for the app in front. Tier-B helpers open the system's own Internet and Bluetooth panels, location, alarms, a five-minute timer, auto-rotate, screen timeout, scroll up/down, previous app, clear recents, the keyboard picker and the assistant. Each declares what it needs, so anything unavailable says so instead of failing silently; Keep awake is listed and waits for Shizuku advanced access.
 
 **Your icons.** Search a grid of glyphs from the bundled font and give any slice or ring its own icon; "Use the default icon" puts it back. Overrides survive restarts and travel in backups.
 

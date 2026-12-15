@@ -25,8 +25,12 @@ Sizes: **S** ≈ an afternoon, **M** ≈ a day or two, **L** ≈ needs a design 
   "Artifact storage quota has been hit" (500 MB account limit). Either prune old
   artifacts (retention is 1–7 days) or accept the workaround below. Note:
   artifacts in **public** repos are free, which is why the seeker CI uploads.
-- [ ] **Repo hardening (free on public repos):** Dependabot alerts, CodeQL, and
-  branch protection on `main` (require the build check). Optional but cheap.
+- [x] **Repo hardening:** Dependabot alerts and security updates were already
+  on; CodeQL default setup configured, secret scanning + push protection on,
+  private vulnerability reporting on (2026-12-15).
+- [ ] **Branch protection on `main`** (require the CI build check). Left off
+  for now because this project pushes directly to `main`; turn on if PR-only
+  flow is adopted.
 
 ## P1 — public release
 
@@ -34,25 +38,27 @@ Sizes: **S** ≈ an afternoon, **M** ≈ a day or two, **L** ≈ needs a design 
   `versionCode`/`versionName`, tag `v0.2.0`, publish a GitHub Release with the
   APK and a changelog. The release key must be yours; never generate or commit a
   production key.
-- [ ] **README for strangers.** Short pitch, 3–4 screenshots or a short GIF
-  (Look, the overlay mid-gesture, rings), install steps, the accessibility
-  permission explained plainly, and the clean-room/MIT note.
-- [ ] **Community files.** `CONTRIBUTING.md`, `SECURITY.md`, issue templates
-  (bug with device/Android version, feature request), and repo topics
-  (`android`, `accessibility`, `kotlin`, `jetpack-compose`, `overlay`).
-- [ ] **Turn off the unused wiki** in repo settings.
+- [x] **README for strangers.** Look / Glass-with-Frost / Motion screenshots
+  added under `docs/screenshots/`, motion and sound sections, status table and
+  contributing links (2026-12-15). An overlay screenshot can be added when the
+  phone is free.
+- [x] **Community files.** `CONTRIBUTING.md`, `SECURITY.md`, bug and feature
+  issue forms, PR template and repo topics (2026-12-15).
+- [x] **Wiki disabled** (2026-12-15).
 
 ## P2 — product roadmap
 
 ### Step 6 — Tier-B actions
 Every action capability-gated with an honest "needs X" state.
-- [ ] Wi-Fi, Bluetooth, mobile data, location toggles.
-- [ ] Set alarm, start timer, stopwatch.
-- [ ] Page up / page down, previous app.
-- [ ] App info, force stop, clear recents.
-- [ ] Rotate, screen timeout, keep awake, keyboard switch, assistant.
-- Acceptance: each action shows why it is unavailable instead of failing
-  silently; no action appears unless it can run.
+- [x] Internet panel (Wi-Fi and mobile data), Bluetooth panel, location settings.
+- [x] Alarms, 5-minute timer.
+- [x] Scroll down / scroll up, previous app, clear recents.
+- [x] Auto-rotate, screen timeout cycle (need "Modify system settings").
+- [x] Keyboard switch, assistant.
+- [x] Keep awake is listed as a Tier-B action but gated (PRIVILEGED) with an
+      honest "needs Shizuku advanced access" reason until Step 5 lands.
+- [ ] On-device pass: verify the panels, timer, keyboard picker, previous app and
+      clear recents on the test phone, then tick this line.
 
 ### Step 5 — Shizuku advanced access
 - [ ] Grayscale, extra dim, animation speed via secure settings.

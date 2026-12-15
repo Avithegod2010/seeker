@@ -9,12 +9,15 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import dev.seeker.core.Setup
 import dev.seeker.overlay.MediaSessions
@@ -101,6 +104,22 @@ class ActionDispatcher(private val service: AccessibilityService) {
         "app_info" -> openForegroundSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         "app_notifications" -> openForegroundSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
 
+        "internet" -> startActivity(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+        "bluetooth" -> openBluetoothPanel()
+        "location" -> startActivity(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        "alarms" -> openAlarms()
+        "timer" -> startTimer(5 * 60)
+        "auto_rotate" -> toggleAutoRotate()
+        "screen_timeout" -> cycleScreenTimeout()
+        "keep_awake" -> false // Needs secure settings; arrives with Shizuku.
+
+        "scroll_down" -> scrollPage(forward = true)
+        "scroll_up" -> scrollPage(forward = false)
+        "previous_app" -> previousApp()
+        "clear_recents" -> clearRecents()
+        "keyboard" -> showKeyboardPicker()
+        "assistant" -> startActivity(Intent.ACTION_ASSIST)
+
         else -> false
     }
 
@@ -120,6 +139,16 @@ class ActionDispatcher(private val service: AccessibilityService) {
 
         action.id == "app_force_stop" && !canReadWindows() ->
             "Force stop needs screen reading, which is off"
+
+        action.id == "keep_awake" ->
+            "Keep awake needs Shizuku advanced access, which is not set up yet"
+
+        action.id in setOf("scroll_down", "scroll_up", "clear_recents") && !canReadWindows() ->
+            "${action.label} needs screen reading, which is off"
+
+        (action.id == "auto_rotate" || action.id == "screen_timeout") &&
+            !Settings.System.canWrite(service) ->
+            "${action.label} needs \"Modify system settings\""
 
         else -> null
     }
@@ -212,6 +241,123 @@ class ActionDispatcher(private val service: AccessibilityService) {
                 Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
             }
             Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, next)
+        }.isSuccess
+    }
+
+    /* -----------------------------------------------------------------------------------------
+     * Tier B: panels, clock, reading the screen and secure-ish toggles
+     * --------------------------------------------------------------------------------------- */
+
+    private fun startActivity(intent: Intent): Boolean = runCatching {
+        service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+
+    private fun startActivity(action: String): Boolean = startActivity(Intent(action))
+
+    private fun openBluetoothPanel(): Boolean {
+        val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Settings.Panel.ACTION_BLUETOOTH
+        } else {
+            Settings.ACTION_BLUETOOTH_SETTINGS
+        }
+        return startActivity(action)
+    }
+
+    private fun openAlarms(): Boolean = startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+
+    private fun startTimer(seconds: Int): Boolean = startActivity(
+        Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+    )
+
+    /**
+     * Pages whichever scrollable view is in front. If the screen has nothing to
+     * scroll, the run says so instead of pretending it moved.
+     */
+    private fun scrollPage(forward: Boolean): Boolean {
+        if (!canReadWindows()) return false
+        val root = runCatching { service.rootInActiveWindow }.getOrNull() ?: return false
+        val target = findScrollable(root, depth = 0)
+        if (target == null) {
+            toast(if (forward) "Nothing to scroll down here" else "Nothing to scroll up here")
+            return true
+        }
+        val action = if (forward) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        }
+        if (!target.performAction(action)) toast("Can't scroll this screen")
+        return true
+    }
+
+    private fun findScrollable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+        if (depth > 24) return null
+        if (node.isScrollable && node.isVisibleToUser) return node
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (!child.isVisibleToUser) continue
+            findScrollable(child, depth + 1)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * The recents key pressed twice is the platform's own switch to the last
+     * app; the second press is spaced so the first animation has started.
+     */
+    private fun previousApp(): Boolean {
+        if (!global(AccessibilityService.GLOBAL_ACTION_RECENTS)) return false
+        handler.postDelayed({ global(AccessibilityService.GLOBAL_ACTION_RECENTS) }, 160L)
+        return true
+    }
+
+    /** Opens recents and presses the overview's own Close all / Clear all button. */
+    private fun clearRecents(): Boolean {
+        if (!canReadWindows()) return false
+        if (!global(AccessibilityService.GLOBAL_ACTION_RECENTS)) return false
+        clickByText(match = ::isClearAll, attempts = 16) { found ->
+            if (!found) toast("Couldn't find Clear all on this screen")
+        }
+        return true
+    }
+
+    private fun isClearAll(text: String): Boolean {
+        val value = text.trim().lowercase()
+        return value.contains("clear all") || value.contains("close all") || value.contains("dismiss all")
+    }
+
+    private fun showKeyboardPicker(): Boolean = runCatching {
+        service.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+    }.getOrNull() != null
+
+    private fun toggleAutoRotate(): Boolean {
+        if (!Settings.System.canWrite(service)) return false
+        return runCatching {
+            val resolver = service.contentResolver
+            val current = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0)
+            val next = if (current == 1) 0 else 1
+            Settings.System.putInt(resolver, Settings.System.ACCELEROMETER_ROTATION, next)
+            toast(if (next == 1) "Auto-rotate on" else "Auto-rotate off")
+        }.isSuccess
+    }
+
+    /** Steps through the usual timeout values and names the new one. */
+    private fun cycleScreenTimeout(): Boolean {
+        if (!Settings.System.canWrite(service)) return false
+        val steps = intArrayOf(15_000, 30_000, 60_000, 120_000, 300_000, 600_000)
+        return runCatching {
+            val resolver = service.contentResolver
+            val current = Settings.System.getInt(
+                resolver,
+                Settings.System.SCREEN_OFF_TIMEOUT,
+                30_000,
+            )
+            val next = steps.firstOrNull { it > current } ?: steps.first()
+            Settings.System.putInt(resolver, Settings.System.SCREEN_OFF_TIMEOUT, next)
+            val label = if (next < 60_000) "${next / 1000} s" else "${next / 60_000} min"
+            toast("Screen timeout: $label")
         }.isSuccess
     }
 
