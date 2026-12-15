@@ -151,9 +151,11 @@ A detailed brief for the next agent is in `HANDOFF.md`.
 
 1. **Step 5 — Shizuku advanced access**: secure settings (grayscale, extra dim,
    colour inversion, animation speed). Honest “Shizuku not installed” state.
-2. **Step 6 — Tier-B actions**: Wi-Fi/Bluetooth/data/location, alarms, timer,
-   page up/down, previous app, app info, force stop, clear recents, rotate,
-   screen timeout, keep awake, keyboard switch, assistant. Capability-gated.
+2. **Step 6 — Tier-B actions** (code shipped 2026-12-15, CI green at `ac3f1f9`;
+   on-device pass pending): Internet panel, Bluetooth settings, location, alarms,
+   5-minute timer, scroll down/up, previous app, clear recents, auto-rotate,
+   screen timeout, keyboard switch, assistant; Keep awake is listed and gated
+   behind Shizuku. App info, force stop already existed.
 3. **Step 7 — Handle extras**: `Thread` shape, corner handles, “Hidden · still
    works”. Corner handles need a second strip + exclusion rect.
 4. **Step 8 — finish depth**: Blur, Frost, Band, Icon style, remaining motion

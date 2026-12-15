@@ -58,7 +58,9 @@ Every action capability-gated with an honest "needs X" state.
 - [x] Keep awake is listed as a Tier-B action but gated (PRIVILEGED) with an
       honest "needs Shizuku advanced access" reason until Step 5 lands.
 - [ ] On-device pass: verify the panels, timer, keyboard picker, previous app and
-      clear recents on the test phone, then tick this line.
+      clear recents on the test phone, then tick this line. Code built green in
+      CI (`ac3f1f9`, 2026-12-15); not yet installed or exercised because the
+      phone was in use.
 
 ### Step 5 — Shizuku advanced access
 - [ ] Grayscale, extra dim, animation speed via secure settings.
