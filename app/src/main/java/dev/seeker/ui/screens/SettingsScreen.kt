@@ -1,5 +1,7 @@
 package dev.seeker.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.seeker.core.BackupManager
+import dev.seeker.core.Privileged
 import dev.seeker.core.Setup
 import dev.seeker.core.data.SettingsStore
 import dev.seeker.core.model.AppSettings
@@ -46,7 +52,9 @@ import dev.seeker.ui.sheets.AppPauseSheet
 import dev.seeker.ui.theme.Dimens
 import dev.seeker.ui.theme.Radii
 import dev.seeker.ui.theme.Seeker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GridView
@@ -254,6 +262,12 @@ fun SettingsScreen() {
             )
         }
 
+        SectionLabel("Advanced access")
+
+        SeekerCard {
+            AdvancedAccessCard()
+        }
+
         SectionLabel("Backup")
 
         SeekerCard {
@@ -310,6 +324,147 @@ fun SettingsScreen() {
             onChange = { next -> update(settings.copy(pausedPackages = next)) },
             onDismiss = { pauseSheet = false },
         )
+    }
+}
+
+private const val SHIZUKU_REQUEST = 4201
+
+/**
+ * Shizuku-backed secure settings. The card shows exactly what the phone reports:
+ * not running, running but not allowed, or granted with the four real controls.
+ */
+@Composable
+private fun AdvancedAccessCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val colors = Seeker.colors
+
+    var state by remember { mutableStateOf(Privileged.state()) }
+    var toggles by remember {
+        mutableStateOf(Privileged.Toggle.entries.associateWith { Privileged.isOn(context, it) })
+    }
+    var speed by remember { mutableStateOf(Privileged.animationSpeed(context)) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    fun refresh() {
+        state = Privileged.state()
+        toggles = Privileged.Toggle.entries.associateWith { Privileged.isOn(context, it) }
+        speed = Privileged.animationSpeed(context)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
+
+    DisposableEffect(Unit) {
+        val dispose = Privileged.registerPermissionListener { code, _ ->
+            if (code == SHIZUKU_REQUEST) refresh()
+        }
+        onDispose { dispose() }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        when (state) {
+            Privileged.State.NOT_RUNNING -> {
+                Text(
+                    text = "Shizuku isn't running",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Grayscale, extra dim, colour inversion and animation speed need " +
+                        "Shizuku. Start it from your computer (ADB) or root, then come back to " +
+                        "this page. Nothing is changed until then.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted,
+                )
+                Spacer(Modifier.height(Dimens.m))
+                PillButton("Get Shizuku") {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+            }
+
+            Privileged.State.NEEDS_PERMISSION -> {
+                Text(
+                    text = "Shizuku is running",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Allow Seeker once so it can change these secure settings for you. " +
+                        "You can revoke it in Shizuku at any time.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted,
+                )
+                Spacer(Modifier.height(Dimens.m))
+                PillButton("Allow in Shizuku") {
+                    if (!Privileged.requestPermission(SHIZUKU_REQUEST)) {
+                        message = "Shizuku didn't answer. Open Shizuku and try again."
+                    }
+                }
+            }
+
+            Privileged.State.GRANTED -> {
+                Privileged.Toggle.entries.forEach { toggle ->
+                    ToggleRow(
+                        title = toggle.label,
+                        subtitle = toggle.hint,
+                        checked = toggles[toggle] == true,
+                        onToggle = { on ->
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    Privileged.setToggle(context, toggle, on)
+                                }
+                                refresh()
+                                message = if (ok) null else "Couldn't change ${toggle.label}"
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(Dimens.s))
+                }
+
+                Text(
+                    text = "Animation speed",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textMuted,
+                )
+                Spacer(Modifier.height(Dimens.s))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.s),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Privileged.Speed.entries.forEach { option ->
+                        ChoiceChip(
+                            label = option.label,
+                            selected = speed == option,
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        Privileged.setAnimationSpeed(option)
+                                    }
+                                    refresh()
+                                    message = if (ok) null else "Couldn't change the animation speed"
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        message?.let {
+            Spacer(Modifier.height(Dimens.s))
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.accent,
+            )
+        }
     }
 }
 

@@ -39,6 +39,8 @@ Seeker is a clean-room reimplementation of the edge-pie interaction model, built
 
 **A hub that earns its space.** Clock, date, battery percentage, next alarm or the current track and artist, all drawn in the centre of the pie with contrast chosen by the theme.
 
+**Advanced access (optional).** With Shizuku running (started from a computer over ADB or with root), Settings → Advanced access adds grayscale, colour inversion, extra dim and animation speed. Without Shizuku it says so plainly and changes nothing.
+
 **Where it steps aside.** Choose apps where a handle is in the way and it hides while they are in front.
 
 **Landscape.** On a wide screen the bar becomes a left rail with icons and labels, and Home splits into the live fan beside the feature tiles — the same shape as the reference's tablet layout.

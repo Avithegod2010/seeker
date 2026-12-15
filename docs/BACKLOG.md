@@ -63,8 +63,15 @@ Every action capability-gated with an honest "needs X" state.
       phone was in use.
 
 ### Step 5 — Shizuku advanced access
-- [ ] Grayscale, extra dim, animation speed via secure settings.
-- [ ] Honest "Shizuku not installed / not running" state with a setup link.
+- [x] Shizuku API/provider wired in. Settings → Advanced access reports the real
+      state: "Shizuku isn't running" (with a Get Shizuku link), "Shizuku is
+      running" + Allow, or the controls once granted.
+- [x] Grayscale, colour inversion, extra dim, and animation speed (Normal /
+      0.5× / 0.25× / Off) written through the Shizuku server; the switches read
+      the real system values so they never lie.
+- [ ] On-device pass with Shizuku actually running (it is not installed or
+      started on the test phone): check the not-running state, Allow, each
+      toggle, speed, and that revoking permission returns to the honest state.
 
 ### Step 9 — reliability
 - [ ] Foreground keep-alive service + watchdog that rebinds the accessibility
