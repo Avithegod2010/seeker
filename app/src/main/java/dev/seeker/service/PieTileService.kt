@@ -13,10 +13,13 @@ import kotlinx.coroutines.launch
 /** Pauses and resumes Seeker from the shade, which is the fastest kill switch. */
 class PieTileService : TileService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var listeningScope: CoroutineScope? = null
 
     override fun onStartListening() {
         super.onStartListening()
+        listeningScope?.cancel()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        listeningScope = scope
         scope.launch {
             SettingsStore(applicationContext).settings.collectLatest { settings ->
                 qsTile?.apply {
@@ -29,8 +32,15 @@ class PieTileService : TileService() {
     }
 
     override fun onStopListening() {
-        scope.cancel()
+        listeningScope?.cancel()
+        listeningScope = null
         super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        listeningScope?.cancel()
+        listeningScope = null
+        super.onDestroy()
     }
 
     override fun onClick() {
