@@ -1,17 +1,28 @@
 # Seeker
 
-Edge controls for Android: swipe in from the side of the screen and a fan of slices opens under your thumb.
+Swipe in from either edge of your Android phone, slide your thumb to an app or action, and lift. Seeker puts your shortcuts in a fan instead of making you reach across the screen.
 
-Seeker is a clean-room reimplementation of the edge-pie interaction model, built from scratch in Kotlin and Jetpack Compose. No ads, no accounts, no analytics, no network permission. MIT licensed.
+**[Build from source](#build)** · [Check requirements](#requirements) · [How accessibility is used](#design)
+
+For Android 12L (API 32) and newer. The accessibility service draws the fan and runs the action you choose. Seeker has no network permission.
 
 <p align="center">
-  <img src="docs/screenshots/look.png" width="250" alt="Look screen with the live preview fan">
+  <img src="docs/screenshots/look.png" width="250" alt="Seeker’s Look screen previews the shortcut fan as you change its theme">
+</p>
+
+<details>
+<summary>More screenshots: Glass, motion and the home screen</summary>
+
+<p align="center">
   <img src="docs/screenshots/glass-frost.png" width="250" alt="Glass theme with Frost">
   <img src="docs/screenshots/motion.png" width="250" alt="Motion styles">
 </p>
-<p align="center"><sub>Look &middot; Glass with Frost &middot; Motion styles</sub></p>
 
 ![Seeker Home](docs/screenshot-home.png)
+
+</details>
+
+Seeker is a clean-room reimplementation of the edge-pie interaction model, built from scratch in Kotlin and Jetpack Compose. No ads, accounts or analytics. MIT licensed.
 
 ## What it does
 
